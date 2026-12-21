@@ -1,26 +1,73 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-primary: #4F46E5;
+  --color-primary-hover: #4338CA;
+  --color-primary-soft: #EEF2FF;
+  --color-on-primary: #FFFFFF;
+  --color-on-primary-soft: #3730A3;
+  --color-accent: #14B8A6;
+  --color-on-accent: #0F172A;
+
+  --color-background: #F8FAFC;
+  --color-on-background: #0F172A;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F8FAFC;
+  --color-surface-muted: #F1F5F9;
+  --color-on-surface: #0F172A;
+  --color-on-surface-muted: #627188;
+  --color-on-surface-subtle: #475569;
+
+  --color-border: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+
+  --color-success: #12883E;
+  --color-success-soft: #DCFCE7;
+  --color-on-success-soft: #166534;
+  --color-warning: #A56A07;
+  --color-warning-soft: #FEF3C7;
+  --color-on-warning-soft: #92400E;
+  --color-danger: #DC2626;
+  --color-on-danger: #FFFFFF;
+  --color-danger-soft: #FEE2E2;
+  --color-on-danger-soft: #991B1B;
+  --color-info: #0B7EB3;
+  --color-info-soft: #E0F2FE;
+  --color-on-info-soft: #075985;
+
+  --color-score-1: #DC2626;
+  --color-score-2: #F97316;
+  --color-score-3: #EAB308;
+  --color-score-4: #84CC16;
+  --color-score-5: #16A34A;
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.card-shadow {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, #4F46E5 0%, #6D28D9 100%);
+}
+
+.org-canvas-dots {
+  background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+  background-size: 20px 20px;
 }

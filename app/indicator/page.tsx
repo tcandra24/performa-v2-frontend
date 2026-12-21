@@ -1,0 +1,625 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CopyPlus, Eye, Info, Lock, MoreVertical, Plus, Power, Search, Trash2 } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { RightDrawer } from "@/components/RightDrawer";
+import { usePerforma } from "@/context/PerformaContext";
+import { evaluateTemplateReadiness } from "@/lib/kpi-calc";
+import type { KpiTemplate } from "@/lib/types";
+
+export default function IndikatorPage() {
+  const router = useRouter();
+  const { templates, companies, areas, departments, positions, createTemplate, createNewTemplateVersion, activateTemplate, deactivateTemplate, deleteTemplate, showToast } = usePerforma();
+
+  const [search, setSearch] = useState("");
+  const [companyFilter, setCompanyFilter] = useState("semua");
+  const [areaFilter, setAreaFilter] = useState("semua");
+  const [deptFilter, setDeptFilter] = useState("semua");
+  const [positionFilter, setPositionFilter] = useState("semua");
+  const [statusFilter, setStatusFilter] = useState("semua");
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  // New Indicator Drawer state
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [formName, setFormName] = useState("");
+  const [formCompanyId, setFormCompanyId] = useState(companies[0]?.id || "comp-1");
+  const [formAreaId, setFormAreaId] = useState("area-jkt");
+  const [formDeptId, setFormDeptId] = useState("");
+  const [formPositionId, setFormPositionId] = useState("");
+  const [formError, setFormError] = useState("");
+
+  // Show latest version per versionGroupId so superseded v1 stays in Riwayat versi
+  const latestTemplates = useMemo(() => {
+    const map = new Map<string, KpiTemplate>();
+    for (const tpl of templates) {
+      const key = tpl.versionGroupId || tpl.id;
+      const existing = map.get(key);
+      if (!existing || (tpl.version || 1) > (existing.version || 1)) {
+        map.set(key, tpl);
+      }
+    }
+    return Array.from(map.values());
+  }, [templates]);
+
+  const uniquePositionNames = useMemo(() => {
+    const set = new Set<string>(["Staf", "Supervisor", "Manager"]);
+    latestTemplates.forEach((t) => {
+      if (t.positionName) set.add(t.positionName);
+    });
+    return Array.from(set);
+  }, [latestTemplates]);
+
+  const filtered = useMemo(() => {
+    return latestTemplates.filter((t) => {
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        const match = t.name.toLowerCase().includes(q) || t.departmentName.toLowerCase().includes(q) || t.positionName.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      if (companyFilter !== "semua" && (t.companyName || "PT Maju Bersama") !== companyFilter) {
+        return false;
+      }
+      if (areaFilter !== "semua" && (t.areaName || "Kantor Pusat") !== areaFilter) {
+        return false;
+      }
+      if (deptFilter !== "semua" && t.departmentName !== deptFilter) {
+        return false;
+      }
+      if (positionFilter !== "semua" && t.positionName !== positionFilter) {
+        return false;
+      }
+      const st = t.status || "aktif";
+      if (statusFilter !== "semua" && st !== statusFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [latestTemplates, search, companyFilter, areaFilter, deptFilter, positionFilter, statusFilter]);
+
+  const handleOpenCreate = () => {
+    setFormName("");
+    setFormCompanyId(companies[0]?.id || "comp-1");
+    setFormAreaId(areas.find((a) => a.name === "Kantor Pusat")?.id || areas[0]?.id || "area-jkt");
+    setFormDeptId("");
+    setFormPositionId("");
+    setFormError("");
+    setDrawerOpen(true);
+  };
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formName.trim() || !formCompanyId || !formAreaId || !formDeptId || !formPositionId) {
+      setFormError("Lengkapi seluruh bidang yang bertanda wajib (*).");
+      return;
+    }
+    const created = createTemplate({
+      name: formName,
+      companyId: formCompanyId,
+      areaId: formAreaId,
+      departmentId: formDeptId,
+      positionId: formPositionId,
+    });
+    setDrawerOpen(false);
+    router.push(`/indikator/${created.id}`);
+  };
+
+  return (
+    <AppShell breadcrumbs={[{ label: "Performa", href: "/" }, { label: "Indikator KPI" }]}>
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
+        {/* Page Header */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-[22px] sm:text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">Indikator KPI</h1>
+            <p className="text-[14px] text-on-surface-muted">Kumpulan butir penilaian per jabatan</p>
+          </div>
+          <button type="button" onClick={handleOpenCreate} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
+            <Plus className="w-4.5 h-4.5" />
+            <span>Indikator Baru</span>
+          </button>
+        </header>
+
+        {/* Filter Bar */}
+        <section aria-label="Filter indikator KPI" className="bg-surface border border-border rounded-xl p-3.5 sm:p-4 card-shadow grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center gap-3">
+          <div className="relative sm:col-span-2 lg:flex-1 lg:min-w-50">
+            <Search className="w-4.5 h-4.5 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama indikator..."
+              aria-label="Cari nama indikator"
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <select
+            aria-label="Perusahaan"
+            value={companyFilter}
+            onChange={(e) => setCompanyFilter(e.target.value)}
+            className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
+          >
+            <option value="semua">Semua Perusahaan</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Area"
+            value={areaFilter}
+            onChange={(e) => setAreaFilter(e.target.value)}
+            className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
+          >
+            <option value="semua">Semua Area</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.name}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Departemen"
+            value={deptFilter}
+            onChange={(e) => setDeptFilter(e.target.value)}
+            className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
+          >
+            <option value="semua">Semua Departemen</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.name}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Jabatan"
+            value={positionFilter}
+            onChange={(e) => setPositionFilter(e.target.value)}
+            className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
+          >
+            <option value="semua">Semua Jabatan</option>
+            {uniquePositionNames.map((posName) => (
+              <option key={posName} value={posName}>
+                {posName}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full lg:w-auto sm:col-span-2 lg:col-span-1 rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
+          >
+            <option value="semua">Semua Status</option>
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif">Nonaktif</option>
+          </select>
+        </section>
+
+        {/* Data Table Card */}
+        <section className="bg-surface border border-border rounded-xl card-shadow overflow-hidden flex flex-col">
+          {/* Mobile Card List */}
+          <div className="md:hidden divide-y divide-border">
+            {filtered.length === 0 ? (
+              <div className="px-4 py-10 text-center text-[14px] text-on-surface-muted">Tidak ada indikator KPI yang sesuai dengan filter.</div>
+            ) : (
+              filtered.map((tpl) => {
+                const totalWeight = tpl.items.reduce((acc, i) => acc + i.weight, 0);
+                const isActive = (tpl.status || "aktif") === "aktif";
+                const isLocked = Boolean(tpl.locked);
+                const readiness = evaluateTemplateReadiness(tpl);
+                const pctWidth = Math.min(100, Math.max(0, totalWeight));
+
+                return (
+                  <article key={tpl.id} className="p-4 flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={`/indikator/${tpl.id}`} className="text-[15px] font-semibold text-on-surface hover:text-primary transition-colors min-w-0">
+                        {tpl.name}
+                      </Link>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[12px] font-semibold text-on-surface-subtle tabular-nums">v{tpl.version || 1}</span>
+                        {isLocked && <Lock className="w-3.5 h-3.5 text-on-surface-muted" aria-label="Terkunci" />}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-medium">{tpl.companyName || "PT Maju Bersama"}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-medium">{tpl.areaName || "Kantor Pusat"}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-medium">{tpl.departmentName}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft text-[11px] font-medium">{tpl.positionName}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[12px] text-on-surface-subtle tabular-nums">{tpl.items.length} butir</span>
+                        <span className="text-border">•</span>
+                        <div className="flex items-center gap-2">
+                          <div className="w-14 h-1.5 rounded-full bg-surface-muted overflow-hidden">
+                            <div style={{ width: `${pctWidth}%` }} className={`h-full rounded-full ${totalWeight === 100 ? "bg-success" : totalWeight > 100 ? "bg-danger" : "bg-warning"}`} />
+                          </div>
+                          <span className={`text-[12px] font-medium tabular-nums ${totalWeight === 100 ? "text-on-success-soft" : totalWeight > 100 ? "text-on-danger-soft" : "text-on-warning-soft"}`}>{totalWeight}%</span>
+                        </div>
+                      </div>
+
+                      {isActive ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success-soft text-on-success-soft text-[12px] font-medium shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true" />
+                          <span>Aktif</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-on-surface-muted" aria-hidden="true" />
+                          <span>Nonaktif</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
+                      <Link
+                        href={`/indikator/${tpl.id}`}
+                        className="flex-1 min-w-22.5 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-on-surface-muted" />
+                        <span>Detail</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const created = createNewTemplateVersion(tpl.id);
+                          if (created) router.push(`/indikator/${created.id}`);
+                        }}
+                        className="flex-1 min-w-25 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
+                      >
+                        <CopyPlus className="w-3.5 h-3.5 text-on-surface-muted" />
+                        <span>Versi Baru</span>
+                      </button>
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isActive) {
+                              deactivateTemplate(tpl.id);
+                            } else if (readiness.ready) {
+                              activateTemplate(tpl.id);
+                            } else {
+                              showToast("Lengkapi bobot 100% dan aturan skor sebelum mengaktifkan.", "error");
+                              router.push(`/indikator/${tpl.id}`);
+                            }
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
+                        >
+                          <Power className="w-3.5 h-3.5 text-on-surface-muted" />
+                          <span>{isActive ? "Nonaktifkan" : "Aktifkan"}</span>
+                        </button>
+                      )}
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          onClick={() => deleteTemplate(tpl.id)}
+                          aria-label={`Hapus ${tpl.name}`}
+                          className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg bg-surface border border-border hover:bg-danger-soft text-[12px] font-medium text-danger"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden md:block w-full overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-surface-subtle border-b border-border">
+                <tr>
+                  <th scope="col" className="px-6 py-3 text-[12px] font-medium text-on-surface-muted">
+                    Nama indikator
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-[12px] font-medium text-on-surface-muted">
+                    Cakupan
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-[12px] font-medium text-on-surface-muted">
+                    Butir
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-[12px] font-medium text-on-surface-muted">
+                    Total bobot
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-[12px] font-medium text-on-surface-muted">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-[12px] font-medium text-on-surface-muted">
+                    Versi
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-[12px] font-medium text-on-surface-muted text-right">
+                    <span className="sr-only">Aksi</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-12 text-center text-[14px] text-on-surface-muted">
+                      Tidak ada indikator KPI yang sesuai dengan filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((tpl) => {
+                    const totalWeight = tpl.items.reduce((acc, i) => acc + i.weight, 0);
+                    const isActive = (tpl.status || "aktif") === "aktif";
+                    const isLocked = Boolean(tpl.locked);
+                    const readiness = evaluateTemplateReadiness(tpl);
+                    const pctWidth = Math.min(100, Math.max(0, totalWeight));
+
+                    return (
+                      <tr key={tpl.id} className="hover:bg-surface-subtle transition-colors group">
+                        <td className="px-6 py-4">
+                          <Link href={`/indikator/${tpl.id}`} className="text-[14px] font-semibold text-on-surface group-hover:text-primary transition-colors">
+                            {tpl.name}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">{tpl.companyName || "PT Maju Bersama"}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">{tpl.areaName || "Kantor Pusat"}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">{tpl.departmentName}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">{tpl.positionName}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-[14px] text-on-surface tabular-nums whitespace-nowrap">{tpl.items.length} butir</td>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-2.5 min-w-30">
+                            <div className="w-16 h-1.5 rounded-full bg-surface-muted overflow-hidden">
+                              <div style={{ width: `${pctWidth}%` }} className={`h-full rounded-full ${totalWeight === 100 ? "bg-success" : totalWeight > 100 ? "bg-danger" : "bg-warning"}`} />
+                            </div>
+                            <span className={`text-[12px] font-medium tabular-nums ${totalWeight === 100 ? "text-on-success-soft" : totalWeight > 100 ? "text-on-danger-soft" : "text-on-warning-soft"}`}>{totalWeight}%</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-2">
+                            {isActive ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success-soft text-on-success-soft text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true" />
+                                <span>Aktif</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-on-surface-muted" aria-hidden="true" />
+                                <span>Nonaktif</span>
+                              </span>
+                            )}
+                            {isLocked && (
+                              <span title="Terkunci karena sudah dipakai penilaian" aria-label="Terkunci karena sudah dipakai penilaian" className="inline-flex items-center text-on-surface-muted cursor-help">
+                                <Lock className="w-4 h-4" />
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="flex flex-col">
+                            <span className="text-[14px] font-semibold text-on-surface tabular-nums">v{tpl.version || 1}</span>
+                            {tpl.replacesVersion && <span className="text-[12px] text-on-surface-muted">menggantikan v{tpl.replacesVersion}</span>}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-right relative">
+                          <button
+                            type="button"
+                            onClick={() => setOpenMenuId(openMenuId === tpl.id ? null : tpl.id)}
+                            aria-label={`Aksi ${tpl.name}`}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-muted transition-colors"
+                          >
+                            <MoreVertical className="w-4.5 h-4.5" />
+                          </button>
+
+                          {openMenuId === tpl.id && (
+                            <div onMouseLeave={() => setOpenMenuId(null)} className="absolute right-6 top-12 w-48 bg-surface border border-border rounded-lg shadow-xl z-20 py-1 text-left">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  router.push(`/indikator/${tpl.id}`);
+                                }}
+                                className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
+                              >
+                                <Eye className="w-4 h-4 text-on-surface-muted" />
+                                <span>Lihat Detail</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  const created = createNewTemplateVersion(tpl.id);
+                                  if (created) router.push(`/indikator/${created.id}`);
+                                }}
+                                className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
+                              >
+                                <CopyPlus className="w-4 h-4 text-on-surface-muted" />
+                                <span>Buat Versi Baru</span>
+                              </button>
+                              {!isLocked && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    if (isActive) {
+                                      deactivateTemplate(tpl.id);
+                                    } else if (readiness.ready) {
+                                      activateTemplate(tpl.id);
+                                    } else {
+                                      showToast("Lengkapi bobot 100% dan aturan skor sebelum mengaktifkan.", "error");
+                                      router.push(`/indikator/${tpl.id}`);
+                                    }
+                                  }}
+                                  className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
+                                >
+                                  <Power className="w-4 h-4 text-on-surface-muted" />
+                                  <span>{isActive ? "Nonaktifkan" : "Aktifkan"}</span>
+                                </button>
+                              )}
+                              {!isLocked && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    deleteTemplate(tpl.id);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-[13px] text-danger hover:bg-danger-soft flex items-center gap-2"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                  <span>Hapus</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      {/* Right-Side Sheet (480px): Indikator Baru */}
+      <RightDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Indikator Baru"
+        description="Tentukan nama dan cakupan jabatan untuk kumpulan KPI baru."
+        footer={
+          <>
+            <button type="button" onClick={() => setDrawerOpen(false)} className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
+              Batal
+            </button>
+            <button type="submit" form="new-indicator-form" className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
+              Simpan
+            </button>
+          </>
+        }
+      >
+        <form id="new-indicator-form" onSubmit={handleCreateSubmit} className="flex flex-col gap-4">
+          {formError && (
+            <div role="alert" className="rounded-lg bg-danger-soft border border-danger/30 px-3.5 py-2.5 text-[13px] text-on-danger-soft">
+              {formError}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="field-nama" className="text-[12px] font-medium text-on-surface">
+              Nama indikator <span className="text-danger">*</span>
+            </label>
+            <input
+              id="field-nama"
+              type="text"
+              required
+              value={formName}
+              onChange={(e) => {
+                setFormName(e.target.value);
+                setFormError("");
+              }}
+              placeholder="Contoh: KPI Staf HRD"
+              className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="field-perusahaan" className="text-[12px] font-medium text-on-surface">
+              Perusahaan <span className="text-danger">*</span>
+            </label>
+            <select
+              id="field-perusahaan"
+              value={formCompanyId}
+              onChange={(e) => setFormCompanyId(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="field-area" className="text-[12px] font-medium text-on-surface">
+              Area <span className="text-danger">*</span>
+            </label>
+            <select
+              id="field-area"
+              value={formAreaId}
+              onChange={(e) => setFormAreaId(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              {areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="field-departemen" className="text-[12px] font-medium text-on-surface">
+              Departemen <span className="text-danger">*</span>
+            </label>
+            <select
+              id="field-departemen"
+              required
+              value={formDeptId}
+              onChange={(e) => {
+                setFormDeptId(e.target.value);
+                setFormError("");
+              }}
+              className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              <option value="">Cari atau pilih departemen...</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="field-jabatan" className="text-[12px] font-medium text-on-surface">
+              Jabatan <span className="text-danger">*</span>
+            </label>
+            <select
+              id="field-jabatan"
+              required
+              value={formPositionId}
+              onChange={(e) => {
+                setFormPositionId(e.target.value);
+                setFormError("");
+              }}
+              className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              <option value="">Cari atau pilih jabatan...</option>
+              {positions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.level})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Info Callout */}
+          <div className="rounded-lg bg-info-soft border border-info/30 p-3.5 flex items-start gap-2.5 text-on-info-soft mt-1">
+            <Info className="w-4.5 h-4.5 text-info shrink-0 mt-0.5" />
+            <p className="text-[12px] leading-4 font-medium">Indikator baru berstatus nonaktif sampai butir dan aturan skornya lengkap, lalu diaktifkan.</p>
+          </div>
+        </form>
+      </RightDrawer>
+    </AppShell>
+  );
+}

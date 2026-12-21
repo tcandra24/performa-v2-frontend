@@ -1,0 +1,282 @@
+export type RoleType = "penilai" | "approver" | "admin";
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  password: string;
+  roleLabel: string;
+  roleType: RoleType;
+  approverLevel?: 1 | 2 | 3;
+  avatarTone: "primary" | "info" | "success" | "warning";
+}
+
+export interface Company {
+  id: string;
+  code?: string;
+  name: string;
+  industry?: string;
+  city?: string;
+  active: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Area {
+  id: string;
+  code?: string;
+  name: string;
+  companyId?: string;
+  city?: string;
+  active: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Department {
+  id: string;
+  code?: string;
+  name: string;
+  headName?: string;
+  active: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Position {
+  id: string;
+  code?: string;
+  name: string;
+  level: string;
+  departmentId?: string;
+  active?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Unit {
+  id: string;
+  name: string;
+  symbol: string;
+  type: "percent" | "unit_inverse" | "unit_direct" | "yes_no";
+  description?: string;
+  active?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Employee {
+  id: string;
+  nik: string;
+  name: string;
+  initials: string;
+  email: string;
+  positionId: string;
+  positionName: string;
+  departmentId: string;
+  departmentName: string;
+  areaId: string;
+  areaName: string;
+  companyId: string;
+  managerId: string | null;
+  avatarTone: "primary" | "info" | "success" | "warning" | "danger" | "muted";
+  active: boolean;
+}
+
+export interface OrgNode {
+  id: string;
+  companyId: string;
+  areaId: string;
+  departmentId: string;
+  positionId: string;
+  title: string;
+  slotNumber: number;
+  parentNodeId: string | null;
+  label?: string;
+  active: boolean;
+}
+
+export type PlacementType = "utama" | "rangkap";
+
+export interface EmployeePlacement {
+  id: string;
+  employeeId: string;
+  orgNodeId: string;
+  positionId: string;
+  positionTitle: string;
+  departmentId: string;
+  departmentName: string;
+  areaId: string;
+  areaName: string;
+  companyId: string;
+  type: PlacementType;
+  startDate: string;
+  endDate: string | null;
+}
+
+export type ScoreOperator = "=" | ">=" | "<=" | ">" | "<" | "antara";
+
+export type ScoreColorToken = "score-1" | "score-2" | "score-3" | "score-4" | "score-5";
+
+export interface ScoreRule {
+  id: string;
+  level: 1 | 2 | 3 | 4 | 5;
+  operator: ScoreOperator;
+  value1: string;
+  value2?: string;
+  color: ScoreColorToken;
+}
+
+export type IndicatorKind = "Persen" | "Umum" | "Ya/Tidak";
+export type IndicatorDirection = "Makin tinggi makin baik" | "Makin rendah makin baik";
+export type IndicatorScoreSource = "Pencapaian" | "Nilai langsung";
+
+export interface KpiIndicatorItem {
+  id: string;
+  name: string;
+  description: string;
+  unitName: string;
+  unitType: "percent" | "unit_inverse" | "unit_direct" | "yes_no";
+  target: number | "Ya";
+  weight: number;
+  kind?: IndicatorKind;
+  direction?: IndicatorDirection;
+  scoreSource?: IndicatorScoreSource;
+  formulaNote?: string;
+  scoreRules?: ScoreRule[];
+}
+
+export interface KpiTemplate {
+  id: string;
+  name: string;
+  companyId?: string;
+  companyName?: string;
+  areaId?: string;
+  areaName?: string;
+  departmentId?: string;
+  departmentName: string;
+  positionId: string;
+  positionName: string;
+  status?: "aktif" | "nonaktif";
+  locked?: boolean;
+  version?: number;
+  replacesVersion?: number;
+  versionGroupId?: string;
+  items: KpiIndicatorItem[];
+}
+
+export interface ApproverLevelConfig {
+  level: 1 | 2 | 3;
+  approverId: string | null;
+  approverName: string;
+  approverInitials?: string;
+  avatarTone?: "primary" | "info" | "success" | "warning";
+  roleTitle: string;
+}
+
+export interface ApproverRule {
+  id: string;
+  companyId: string;
+  companyName: string;
+  areaId: string;
+  areaName: string;
+  updatedAt: string;
+  departmentId?: string;
+  departmentName?: string;
+  levels: ApproverLevelConfig[];
+}
+
+export interface AssessmentPermission {
+  id: string;
+  evaluatorId: string;
+  employeeId: string;
+  active: boolean;
+}
+
+export interface SpecialAssessmentPermission {
+  id: string;
+  recipientType: "karyawan" | "posisi";
+  recipientEmployeeId?: string;
+  recipientOrgNodeId?: string;
+  companyId: string;
+  areaId: string | null; // null = Semua area
+  departmentId: string | null; // null = Semua departemen
+  positionLevel: string | null; // null = Semua jabatan
+  validFrom: string | null; // YYYY-MM-DD or null
+  validUntil: string | null; // YYYY-MM-DD or null
+  note: string;
+  active: boolean;
+}
+
+export interface CompanyLevelLimit {
+  companyId: string;
+  maxLevel: 1 | 2 | 3 | 4 | 5;
+}
+
+export type AssessmentStatus = "draft" | "menunggu" | "disetujui" | "ditolak";
+
+export type ApprovalStepStatus = "disetujui" | "menunggu" | "ditolak" | "belum_giliran";
+
+export interface ApprovalStep {
+  level: 1 | 2 | 3;
+  approverId: string;
+  approverName: string;
+  status: ApprovalStepStatus;
+  timestamp?: string;
+  note?: string;
+}
+
+export interface RevisionLog {
+  id: string;
+  title: string;
+  detail: string;
+  timestamp: string;
+  type: "submitted" | "approved" | "rejected" | "revised";
+}
+
+export interface AssessmentIndicatorScore {
+  indicatorId: string;
+  name: string;
+  description: string;
+  unitName: string;
+  unitType: "percent" | "unit_inverse" | "unit_direct" | "yes_no";
+  target: number | "Ya";
+  weight: number;
+  realization: number | "Ya" | "Tidak" | null;
+  achievementPct: number | null;
+  score: number | null;
+  weightedValue: number | null;
+  flagged?: boolean;
+}
+
+export interface Assessment {
+  id: string;
+  employeeId: string;
+  evaluatorId: string;
+  evaluatorName: string;
+  periodMonth: string;
+  periodYear: number;
+  periodLabel: string;
+  status: AssessmentStatus;
+  currentLevel: 1 | 2 | 3 | null;
+  totalScore: number;
+  evaluatorNote: string;
+  updatedAt: string;
+  submittedRelative?: string;
+  approvedAt?: string;
+  rejectedBy?: string;
+  rejectionNote?: string;
+  indicators: AssessmentIndicatorScore[];
+  approvalFlow: ApprovalStep[];
+  revisionHistory: RevisionLog[];
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  description: string;
+  time: string;
+  read: boolean;
+  assessmentId?: string;
+}
