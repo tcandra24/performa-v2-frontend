@@ -430,9 +430,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                   {typeof item.badge === "number" && (
                     <span
                       role="status"
-                      className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[12px] font-medium tabular-nums ${
-                        item.badge > 0 ? "bg-warning-soft text-on-warning-soft" : "bg-surface-muted text-on-surface-subtle"
-                      }`}
+                      className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[12px] font-medium tabular-nums ${item.badge > 0 ? "bg-warning-soft text-on-warning-soft" : "bg-surface-muted text-on-surface-subtle"}`}
                     >
                       {item.badge}
                     </span>
@@ -452,9 +450,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
       {moduleSwitcherOpen && <div onClick={() => setModuleSwitcherOpen(false)} aria-hidden="true" className="hidden lg:block fixed inset-0 bg-on-surface/5 z-30" />}
 
       {/* Desktop Left Sidebar */}
-      <aside
-        className={`hidden lg:flex flex-col justify-between shrink-0 min-h-screen bg-surface border-r border-border transition-[width] duration-200 relative ${moduleSwitcherOpen ? "z-40" : "z-20"} ${sidebarCollapsed ? "w-[72px]" : "w-[264px]"}`}
-      >
+      <aside className={`hidden lg:flex flex-col justify-between shrink-0 min-h-screen bg-surface border-r border-border transition-[width] duration-200 relative ${moduleSwitcherOpen ? "z-40" : "z-20"} ${sidebarCollapsed ? "w-18" : "w-66"}`}>
         <div>
           {/* Module Switcher Header */}
           <div ref={moduleSwitcherRef} className={`p-3 border-b border-border relative ${sidebarCollapsed ? "flex justify-center" : "flex items-center gap-1.5"}`}>
@@ -469,7 +465,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                 className={`group relative w-10 h-10 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${moduleSwitcherOpen ? "bg-surface-muted" : "hover:bg-surface-muted"}`}
               >
                 <span className={`w-8 h-8 rounded-lg ${activeModule.headerTileClass} flex items-center justify-center shrink-0`}>
-                  <ActiveModuleIcon className="w-[18px] h-[18px]" />
+                  <ActiveModuleIcon className="w-4.5 h-4.5" />
                 </span>
                 {!moduleSwitcherOpen && (
                   <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-full ml-2 px-2.5 py-1 rounded-lg bg-on-surface text-surface text-[12px] font-medium whitespace-nowrap shadow-md z-50">
@@ -489,7 +485,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span className={`w-8 h-8 rounded-lg ${activeModule.headerTileClass} flex items-center justify-center shrink-0`}>
-                      <ActiveModuleIcon className="w-[18px] h-[18px]" />
+                      <ActiveModuleIcon className="w-4.5 h-4.5" />
                     </span>
                     <span className="flex flex-col text-left min-w-0">
                       <span className="text-[11px] font-semibold tracking-[0.2px] text-on-surface-muted leading-none">Performa</span>
@@ -508,7 +504,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                   title="Ciutkan sidebar"
                   className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-muted transition-colors shrink-0 cursor-pointer"
                 >
-                  <PanelLeftClose className="w-[18px] h-[18px]" />
+                  <PanelLeftClose className="w-4.5 h-4.5" />
                 </button>
               </>
             )}
@@ -548,7 +544,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                 title="Keluar"
                 className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-danger hover:bg-danger-soft transition-colors shrink-0 cursor-pointer"
               >
-                <LogOut className="w-[18px] h-[18px]" />
+                <LogOut className="w-4.5 h-4.5" />
               </button>
             </div>
           )}
@@ -559,7 +555,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div onClick={closeMobileDrawer} className="fixed inset-0 bg-on-surface/40" aria-hidden="true" />
-          <aside role="dialog" aria-label="Menu navigasi dan pengalih modul" className="relative z-10 w-[85%] max-w-[332px] h-dvh bg-surface border-r border-border shadow-2xl flex flex-col justify-between overflow-hidden">
+          <aside role="dialog" aria-label="Menu navigasi dan pengalih modul" className="relative z-10 w-[85%] max-w-83 h-dvh bg-surface border-r border-border shadow-2xl flex flex-col justify-between overflow-hidden">
             <div className="flex flex-col min-h-0 flex-1 overflow-y-auto">
               {/* Drawer Top Bar: Switcher Toggle + Close X */}
               <div className="p-3 border-b border-border flex items-center gap-2 shrink-0">
@@ -572,14 +568,14 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span className={`w-8 h-8 rounded-lg ${activeModule.headerTileClass} flex items-center justify-center shrink-0`}>
-                      <ActiveModuleIcon className="w-[18px] h-[18px]" />
+                      <ActiveModuleIcon className="w-4.5 h-4.5" />
                     </span>
                     <span className="flex flex-col text-left min-w-0">
                       <span className="text-[11px] font-semibold tracking-[0.2px] text-on-surface-muted leading-none">Performa</span>
                       <span className="text-[14px] font-semibold text-on-surface leading-tight truncate">{activeModule.name}</span>
                     </span>
                   </span>
-                  {mobileModuleExpanded ? <ChevronUp className="w-[18px] h-[18px] text-on-surface-subtle shrink-0" /> : <ChevronDown className="w-[18px] h-[18px] text-on-surface-subtle shrink-0" />}
+                  {mobileModuleExpanded ? <ChevronUp className="w-4.5 h-4.5 text-on-surface-subtle shrink-0" /> : <ChevronDown className="w-4.5 h-4.5 text-on-surface-subtle shrink-0" />}
                 </button>
 
                 <button type="button" onClick={closeMobileDrawer} aria-label="Tutup menu" className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-muted shrink-0">
@@ -601,7 +597,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                   </div>
                 </div>
                 <button type="button" onClick={handleLogout} aria-label="Keluar" title="Keluar" className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-danger hover:bg-danger-soft shrink-0">
-                  <LogOut className="w-[18px] h-[18px]" />
+                  <LogOut className="w-4.5 h-4.5" />
                 </button>
               </div>
             </div>
@@ -637,7 +633,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                 title="Perluas sidebar"
                 className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-on-surface-subtle hover:text-on-surface hover:bg-surface-subtle transition-colors shrink-0 cursor-pointer"
               >
-                <PanelLeftOpen className="w-[18px] h-[18px]" />
+                <PanelLeftOpen className="w-4.5 h-4.5" />
               </button>
             )}
 
