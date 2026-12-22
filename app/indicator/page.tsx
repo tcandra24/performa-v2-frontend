@@ -6,13 +6,16 @@ import { useRouter } from "next/navigation";
 import { CopyPlus, Eye, Info, Lock, MoreVertical, Plus, Power, Search, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
-import { usePerforma } from "@/context/PerformaContext";
-import { evaluateTemplateReadiness } from "@/lib/kpi-calc";
+import { FloatingMenu } from "@/components/FloatingMenu";
+import { NO_TEMPLATES, useIndicatorActions, useIndicatorLookups, useIndicatorTemplates } from "@/hooks/use-indicators";
 import type { KpiTemplate } from "@/lib/types";
 
 export default function IndikatorPage() {
   const router = useRouter();
-  const { templates, companies, areas, departments, positions, createTemplate, createNewTemplateVersion, activateTemplate, deactivateTemplate, deleteTemplate, showToast } = usePerforma();
+  const templatesQ = useIndicatorTemplates();
+  const templates = templatesQ.data ?? NO_TEMPLATES;
+  const { companies, areas, departments, positions } = useIndicatorLookups();
+  const { createIndicator, createNewVersion, activateIndicator, deactivateIndicator, deleteIndicator } = useIndicatorActions();
 
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("semua");
@@ -21,15 +24,17 @@ export default function IndikatorPage() {
   const [positionFilter, setPositionFilter] = useState("semua");
   const [statusFilter, setStatusFilter] = useState("semua");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 
   // New Indicator Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [formName, setFormName] = useState("");
-  const [formCompanyId, setFormCompanyId] = useState(companies[0]?.id || "comp-1");
-  const [formAreaId, setFormAreaId] = useState("area-jkt");
+  const [formCompanyId, setFormCompanyId] = useState(companies[0]?.id || "");
+  const [formAreaId, setFormAreaId] = useState("");
   const [formDeptId, setFormDeptId] = useState("");
   const [formPositionId, setFormPositionId] = useState("");
   const [formError, setFormError] = useState("");
+  const [creating, setCreating] = useState(false);
 
   // Show latest version per versionGroupId so superseded v1 stays in Riwayat versi
   const latestTemplates = useMemo(() => {
@@ -81,34 +86,51 @@ export default function IndikatorPage() {
 
   const handleOpenCreate = () => {
     setFormName("");
-    setFormCompanyId(companies[0]?.id || "comp-1");
-    setFormAreaId(areas.find((a) => a.name === "Kantor Pusat")?.id || areas[0]?.id || "area-jkt");
+    setFormCompanyId(companies[0]?.id || "");
+    setFormAreaId(areas.find((a) => a.name === "Kantor Pusat")?.id || areas[0]?.id || "");
     setFormDeptId("");
     setFormPositionId("");
     setFormError("");
     setDrawerOpen(true);
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim() || !formCompanyId || !formAreaId || !formDeptId || !formPositionId) {
       setFormError("Lengkapi seluruh bidang yang bertanda wajib (*).");
       return;
     }
-    const created = createTemplate({
+    setCreating(true);
+    const res = await createIndicator({
       name: formName,
       companyId: formCompanyId,
       areaId: formAreaId,
       departmentId: formDeptId,
       positionId: formPositionId,
     });
+    setCreating(false);
+    if (!res.ok) {
+      setFormError(res.error); // mis. 422 dari backend; drawer tetap terbuka
+      return;
+    }
     setDrawerOpen(false);
-    router.push(`/indikator/${created.id}`);
+    router.push(`/indicator/${res.id}`);
   };
 
   return (
     <AppShell breadcrumbs={[{ label: "Performa", href: "/" }, { label: "Indikator KPI" }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
+        {templatesQ.isPending && (
+          <p role="status" className="text-[13px] text-on-surface-muted">
+            Memuat indikator KPI...
+          </p>
+        )}
+        {templatesQ.isError && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat indikator: {templatesQ.error.message}
+          </div>
+        )}
+
         {/* Page Header */}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
@@ -211,16 +233,15 @@ export default function IndikatorPage() {
               <div className="px-4 py-10 text-center text-[14px] text-on-surface-muted">Tidak ada indikator KPI yang sesuai dengan filter.</div>
             ) : (
               filtered.map((tpl) => {
-                const totalWeight = tpl.items.reduce((acc, i) => acc + i.weight, 0);
+                const totalWeight = tpl.totalWeight ?? tpl.items.reduce((acc, i) => acc + i.weight, 0);
                 const isActive = (tpl.status || "aktif") === "aktif";
                 const isLocked = Boolean(tpl.locked);
-                const readiness = evaluateTemplateReadiness(tpl);
                 const pctWidth = Math.min(100, Math.max(0, totalWeight));
 
                 return (
                   <article key={tpl.id} className="p-4 flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-2">
-                      <Link href={`/indikator/${tpl.id}`} className="text-[15px] font-semibold text-on-surface hover:text-primary transition-colors min-w-0">
+                      <Link href={`/indicator/${tpl.id}`} className="text-[15px] font-semibold text-on-surface hover:text-primary transition-colors min-w-0">
                         {tpl.name}
                       </Link>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -238,7 +259,7 @@ export default function IndikatorPage() {
 
                     <div className="flex items-center justify-between gap-3 pt-1">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[12px] text-on-surface-subtle tabular-nums">{tpl.items.length} butir</span>
+                        <span className="text-[12px] text-on-surface-subtle tabular-nums">{tpl.itemCount ?? tpl.items.length} butir</span>
                         <span className="text-border">•</span>
                         <div className="flex items-center gap-2">
                           <div className="w-14 h-1.5 rounded-full bg-surface-muted overflow-hidden">
@@ -263,7 +284,7 @@ export default function IndikatorPage() {
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
                       <Link
-                        href={`/indikator/${tpl.id}`}
+                        href={`/indicator/${tpl.id}`}
                         className="flex-1 min-w-22.5 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
                       >
                         <Eye className="w-3.5 h-3.5 text-on-surface-muted" />
@@ -271,9 +292,9 @@ export default function IndikatorPage() {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => {
-                          const created = createNewTemplateVersion(tpl.id);
-                          if (created) router.push(`/indikator/${created.id}`);
+                        onClick={async () => {
+                          const res = await createNewVersion(tpl.id);
+                          if (res.ok) router.push(`/indicator/${res.id}`);
                         }}
                         className="flex-1 min-w-25 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
                       >
@@ -283,15 +304,13 @@ export default function IndikatorPage() {
                       {!isLocked && (
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             if (isActive) {
-                              deactivateTemplate(tpl.id);
-                            } else if (readiness.ready) {
-                              activateTemplate(tpl.id);
-                            } else {
-                              showToast("Lengkapi bobot 100% dan aturan skor sebelum mengaktifkan.", "error");
-                              router.push(`/indikator/${tpl.id}`);
+                              await deactivateIndicator(tpl.id);
+                              return;
                             }
+                            const res = await activateIndicator(tpl.id);
+                            if (!res.ok) router.push(`/indicator/${tpl.id}`); // alasan sudah tampil di toast
                           }}
                           className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
                         >
@@ -302,7 +321,7 @@ export default function IndikatorPage() {
                       {!isLocked && (
                         <button
                           type="button"
-                          onClick={() => deleteTemplate(tpl.id)}
+                          onClick={() => deleteIndicator(tpl.id)}
                           aria-label={`Hapus ${tpl.name}`}
                           className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg bg-surface border border-border hover:bg-danger-soft text-[12px] font-medium text-danger"
                         >
@@ -352,16 +371,15 @@ export default function IndikatorPage() {
                   </tr>
                 ) : (
                   filtered.map((tpl) => {
-                    const totalWeight = tpl.items.reduce((acc, i) => acc + i.weight, 0);
+                    const totalWeight = tpl.totalWeight ?? tpl.items.reduce((acc, i) => acc + i.weight, 0);
                     const isActive = (tpl.status || "aktif") === "aktif";
                     const isLocked = Boolean(tpl.locked);
-                    const readiness = evaluateTemplateReadiness(tpl);
                     const pctWidth = Math.min(100, Math.max(0, totalWeight));
 
                     return (
                       <tr key={tpl.id} className="hover:bg-surface-subtle transition-colors group">
                         <td className="px-6 py-4">
-                          <Link href={`/indikator/${tpl.id}`} className="text-[14px] font-semibold text-on-surface group-hover:text-primary transition-colors">
+                          <Link href={`/indicator/${tpl.id}`} className="text-[14px] font-semibold text-on-surface group-hover:text-primary transition-colors">
                             {tpl.name}
                           </Link>
                         </td>
@@ -373,7 +391,7 @@ export default function IndikatorPage() {
                             <span className="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">{tpl.positionName}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-[14px] text-on-surface tabular-nums whitespace-nowrap">{tpl.items.length} butir</td>
+                        <td className="px-4 py-4 text-[14px] text-on-surface tabular-nums whitespace-nowrap">{tpl.itemCount ?? tpl.items.length} butir</td>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-2.5 min-w-30">
                             <div className="w-16 h-1.5 rounded-full bg-surface-muted overflow-hidden">
@@ -411,7 +429,14 @@ export default function IndikatorPage() {
                         <td className="px-4 py-4 text-right relative">
                           <button
                             type="button"
-                            onClick={() => setOpenMenuId(openMenuId === tpl.id ? null : tpl.id)}
+                            onClick={(e) => {
+                              if (openMenuId === tpl.id) {
+                                setOpenMenuId(null);
+                              } else {
+                                setMenuAnchor(e.currentTarget);
+                                setOpenMenuId(tpl.id);
+                              }
+                            }}
                             aria-label={`Aksi ${tpl.name}`}
                             className="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-muted transition-colors"
                           >
@@ -419,12 +444,12 @@ export default function IndikatorPage() {
                           </button>
 
                           {openMenuId === tpl.id && (
-                            <div onMouseLeave={() => setOpenMenuId(null)} className="absolute right-6 top-12 w-48 bg-surface border border-border rounded-lg shadow-xl z-20 py-1 text-left">
+                            <FloatingMenu anchor={menuAnchor} onClose={() => setOpenMenuId(null)}>
                               <button
                                 type="button"
                                 onClick={() => {
                                   setOpenMenuId(null);
-                                  router.push(`/indikator/${tpl.id}`);
+                                  router.push(`/indicator/${tpl.id}`);
                                 }}
                                 className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
                               >
@@ -433,10 +458,10 @@ export default function IndikatorPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
                                   setOpenMenuId(null);
-                                  const created = createNewTemplateVersion(tpl.id);
-                                  if (created) router.push(`/indikator/${created.id}`);
+                                  const res = await createNewVersion(tpl.id);
+                                  if (res.ok) router.push(`/indicator/${res.id}`);
                                 }}
                                 className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
                               >
@@ -446,16 +471,14 @@ export default function IndikatorPage() {
                               {!isLocked && (
                                 <button
                                   type="button"
-                                  onClick={() => {
+                                  onClick={async () => {
                                     setOpenMenuId(null);
                                     if (isActive) {
-                                      deactivateTemplate(tpl.id);
-                                    } else if (readiness.ready) {
-                                      activateTemplate(tpl.id);
-                                    } else {
-                                      showToast("Lengkapi bobot 100% dan aturan skor sebelum mengaktifkan.", "error");
-                                      router.push(`/indikator/${tpl.id}`);
+                                      await deactivateIndicator(tpl.id);
+                                      return;
                                     }
+                                    const res = await activateIndicator(tpl.id);
+                                    if (!res.ok) router.push(`/indicator/${tpl.id}`); // alasan sudah tampil di toast
                                   }}
                                   className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
                                 >
@@ -468,7 +491,7 @@ export default function IndikatorPage() {
                                   type="button"
                                   onClick={() => {
                                     setOpenMenuId(null);
-                                    deleteTemplate(tpl.id);
+                                    deleteIndicator(tpl.id);
                                   }}
                                   className="w-full px-3.5 py-2 text-[13px] text-danger hover:bg-danger-soft flex items-center gap-2"
                                 >
@@ -476,7 +499,7 @@ export default function IndikatorPage() {
                                   <span>Hapus</span>
                                 </button>
                               )}
-                            </div>
+                            </FloatingMenu>
                           )}
                         </td>
                       </tr>
@@ -500,8 +523,13 @@ export default function IndikatorPage() {
             <button type="button" onClick={() => setDrawerOpen(false)} className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
               Batal
             </button>
-            <button type="submit" form="new-indicator-form" className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
-              Simpan
+            <button
+              type="submit"
+              form="new-indicator-form"
+              disabled={creating}
+              className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {creating ? "Menyimpan..." : "Simpan"}
             </button>
           </>
         }

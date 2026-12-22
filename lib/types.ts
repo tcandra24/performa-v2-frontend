@@ -164,6 +164,9 @@ export interface KpiTemplate {
   replacesVersion?: number;
   versionGroupId?: string;
   items: KpiIndicatorItem[];
+  /** Dari daftar API (tanpa memuat butir): jumlah butir dan total bobot. */
+  itemCount?: number;
+  totalWeight?: number;
 }
 
 export interface ApproverLevelConfig {
@@ -202,7 +205,9 @@ export interface SpecialAssessmentPermission {
   companyId: string;
   areaId: string | null; // null = Semua area
   departmentId: string | null; // null = Semua departemen
-  positionLevel: string | null; // null = Semua jabatan
+  positionId?: string | null; // null = Semua jabatan (backend: position_id)
+  /** Lama (data seed): tidak dipakai API, backend memakai positionId. */
+  positionLevel?: string | null;
   validFrom: string | null; // YYYY-MM-DD or null
   validUntil: string | null; // YYYY-MM-DD or null
   note: string;

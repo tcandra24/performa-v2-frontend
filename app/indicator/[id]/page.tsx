@@ -8,6 +8,8 @@ import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { ScoreRulesDrawer } from "@/components/ScoreRulesDrawer";
 import { usePerforma } from "@/context/PerformaContext";
+import { useIndicatorActions, useIndicatorLookups, useIndicatorTemplate } from "@/hooks/use-indicators";
+import type { ActionResult } from "@/hooks/use-org";
 import { evaluateTemplateReadiness } from "@/lib/kpi-calc";
 import type { IndicatorDirection, IndicatorKind, IndicatorScoreSource, KpiIndicatorItem, KpiTemplate, ScoreColorToken, ScoreRule } from "@/lib/types";
 
@@ -21,18 +23,38 @@ const SCORE_PILL_COLOR: Record<ScoreColorToken, string> = {
 
 export default function IndikatorDetailPage() {
   const params = useParams<{ id: string }>();
-  const { templates } = usePerforma();
+  const { template, templates, isPending, notFound, error } = useIndicatorTemplate(params.id);
 
-  const template = useMemo(() => templates.find((t) => t.id === params.id), [templates, params.id]);
+  if (isPending) {
+    return (
+      <AppShell breadcrumbs={[{ label: "Indikator KPI", href: "/indicator" }, { label: "Memuat..." }]}>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          <div role="status" className="h-32 rounded-xl bg-surface border border-border animate-pulse" />
+        </main>
+      </AppShell>
+    );
+  }
+
+  if (error && !notFound) {
+    return (
+      <AppShell breadcrumbs={[{ label: "Indikator KPI", href: "/indicator" }, { label: "Gagal memuat" }]}>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat indikator: {error}
+          </div>
+        </main>
+      </AppShell>
+    );
+  }
 
   if (!template) {
     return (
-      <AppShell breadcrumbs={[{ label: "Indikator KPI", href: "/indikator" }, { label: "Tidak ditemukan" }]}>
+      <AppShell breadcrumbs={[{ label: "Indikator KPI", href: "/indicator" }, { label: "Tidak ditemukan" }]}>
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           <div className="bg-surface border border-border rounded-xl p-6 sm:p-10 text-center flex flex-col items-center gap-3">
             <h1 className="text-[18px] font-semibold text-on-surface">Indikator tidak ditemukan</h1>
             <p className="text-[14px] text-on-surface-muted">Templat indikator KPI mungkin sudah dihapus atau ID tidak valid.</p>
-            <Link href="/indikator" className="mt-2 px-4 py-2 rounded-lg bg-primary text-on-primary text-[14px] font-medium">
+            <Link href="/indicator" className="mt-2 px-4 py-2 rounded-lg bg-primary text-on-primary text-[14px] font-medium">
               Kembali ke Indikator KPI
             </Link>
           </div>
@@ -41,12 +63,14 @@ export default function IndikatorDetailPage() {
     );
   }
 
-  return <IndikatorDetailView key={template.id} template={template} />;
+  return <IndikatorDetailView key={template.id} template={template} templates={templates} />;
 }
 
-function IndikatorDetailView({ template }: { template: KpiTemplate }) {
+function IndikatorDetailView({ template, templates }: { template: KpiTemplate; templates: KpiTemplate[] }) {
   const router = useRouter();
-  const { templates, setTemplates, companies, areas, departments, positions, units, createNewTemplateVersion, activateTemplate, deactivateTemplate, showToast } = usePerforma();
+  const { showToast } = usePerforma();
+  const { companies, areas, departments, positions, units } = useIndicatorLookups();
+  const { createNewVersion, activateIndicator, deactivateIndicator, updateIndicator, saveDetail, deleteDetail, saveScores } = useIndicatorActions();
 
   const isLocked = Boolean(template.locked);
   const isActive = (template.status || "aktif") === "aktif";
@@ -60,9 +84,9 @@ function IndikatorDetailView({ template }: { template: KpiTemplate }) {
   // Edit Header Drawer state
   const [editHeaderOpen, setEditHeaderOpen] = useState(false);
   const [hdrName, setHdrName] = useState(template.name);
-  const [hdrCompanyId, setHdrCompanyId] = useState(template.companyId || companies[0]?.id || "comp-1");
-  const [hdrAreaId, setHdrAreaId] = useState(template.areaId || areas[0]?.id || "area-sby");
-  const [hdrDeptId, setHdrDeptId] = useState(template.departmentId || departments[0]?.id || "dept-prod");
+  const [hdrCompanyId, setHdrCompanyId] = useState(template.companyId || companies[0]?.id || "");
+  const [hdrAreaId, setHdrAreaId] = useState(template.areaId || areas[0]?.id || "");
+  const [hdrDeptId, setHdrDeptId] = useState(template.departmentId || departments[0]?.id || "");
   const [hdrPosId, setHdrPosId] = useState(template.positionId);
 
   // Add/Edit Item Drawer state
@@ -83,41 +107,24 @@ function IndikatorDetailView({ template }: { template: KpiTemplate }) {
 
   const openEditHeader = () => {
     setHdrName(template.name);
-    setHdrCompanyId(template.companyId || companies[0]?.id || "comp-1");
-    setHdrAreaId(template.areaId || areas[0]?.id || "area-sby");
-    setHdrDeptId(template.departmentId || departments[0]?.id || "dept-prod");
+    setHdrCompanyId(template.companyId || companies[0]?.id || "");
+    setHdrAreaId(template.areaId || areas[0]?.id || "");
+    setHdrDeptId(template.departmentId || departments[0]?.id || "");
     setHdrPosId(template.positionId);
     setEditHeaderOpen(true);
   };
 
-  const handleSaveHeader = (e: React.FormEvent) => {
+  const handleSaveHeader = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hdrName.trim()) return;
-    const comp = companies.find((c) => c.id === hdrCompanyId);
-    const area = areas.find((a) => a.id === hdrAreaId);
-    const dept = departments.find((d) => d.id === hdrDeptId);
-    const pos = positions.find((p) => p.id === hdrPosId);
-
-    setTemplates((prev) =>
-      prev.map((t) =>
-        t.id === template.id
-          ? {
-              ...t,
-              name: hdrName.trim(),
-              companyId: comp?.id || t.companyId,
-              companyName: comp?.name || t.companyName,
-              areaId: area?.id || t.areaId,
-              areaName: area?.name || t.areaName,
-              departmentId: dept?.id || t.departmentId,
-              departmentName: dept?.name || t.departmentName,
-              positionId: pos?.id || t.positionId,
-              positionName: pos?.level || pos?.name || t.positionName,
-            }
-          : t,
-      ),
-    );
-    setEditHeaderOpen(false);
-    showToast("Informasi indikator berhasil diperbarui.");
+    const res = await updateIndicator(template.id, {
+      name: hdrName,
+      companyId: hdrCompanyId,
+      areaId: hdrAreaId,
+      departmentId: hdrDeptId,
+      positionId: hdrPosId,
+    });
+    if (res.ok) setEditHeaderOpen(false); // gagal: alasan tampil sebagai toast
   };
 
   const editingItem = useMemo(() => (editingItemId ? template.items.find((i) => i.id === editingItemId) : undefined), [template.items, editingItemId]);
@@ -150,73 +157,60 @@ function IndikatorDetailView({ template }: { template: KpiTemplate }) {
     setItemDrawerOpen(true);
   };
 
-  const handleSaveItem = (e: React.FormEvent) => {
+  const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemName.trim()) return;
-    const matchedUnit = units.find((u) => u.name === itemUnitName) || units[0];
-    const resolvedUnitType = itemKind === "Ya/Tidak" || matchedUnit.type === "yes_no" ? "yes_no" : itemDirection === "Makin rendah makin baik" ? "unit_inverse" : itemKind === "Persen" ? "percent" : "unit_direct";
 
-    const payload: KpiIndicatorItem = {
-      id: editingItemId || `ind-${Date.now()}`,
-      name: itemName.trim(),
-      description: itemDesc.trim() || "Butir indikator kinerja terukur",
-      formulaNote: itemDesc.trim() || undefined,
-      unitName: itemKind === "Ya/Tidak" ? "Ya/Tidak" : matchedUnit.name,
-      unitType: resolvedUnitType,
-      target: resolvedUnitType === "yes_no" ? "Ya" : Number(itemTarget) || 100,
-      weight: Math.max(1, Math.min(100, Number(itemWeight) || 10)),
-      kind: itemKind,
-      direction: itemDirection,
-      scoreSource: itemKind === "Ya/Tidak" ? "Nilai langsung" : itemScoreSource,
-      scoreRules: editingItemId ? template.items.find((i) => i.id === editingItemId)?.scoreRules || [] : [],
-    };
+    const matched = units.find((u) => u.name === itemUnitName) || units[0];
+    // satuan bertipe Ya/Tidak otomatis menjadikan butir Ya/Tidak (sama seperti sebelumnya)
+    const kind: IndicatorKind = itemKind === "Ya/Tidak" || matched?.type === "yes_no" ? "Ya/Tidak" : itemKind;
 
-    setTemplates((prev) =>
-      prev.map((t) => {
-        if (t.id !== template.id) return t;
-        if (editingItemId) {
-          return {
-            ...t,
-            items: t.items.map((i) => (i.id === editingItemId ? payload : i)),
-          };
-        }
-        return { ...t, items: [...t.items, payload] };
-      }),
-    );
-
-    setItemDrawerOpen(false);
-    showToast(editingItemId ? `Butir "${payload.name}" berhasil diperbarui.` : `Butir "${payload.name}" berhasil ditambahkan.`);
-  };
-
-  const handleDeleteItem = (itemId: string) => {
-    if (isLocked) return;
-    setTemplates((prev) => prev.map((t) => (t.id === template.id ? { ...t, items: t.items.filter((i) => i.id !== itemId) } : t)));
-    showToast("Butir indikator dihapus.");
-  };
-
-  const handleSaveScoreRules = (itemId: string, rules: ScoreRule[]) => {
-    setTemplates((prev) =>
-      prev.map((t) =>
-        t.id === template.id
-          ? {
-              ...t,
-              items: t.items.map((i) => (i.id === itemId ? { ...i, scoreRules: rules } : i)),
-            }
-          : t,
-      ),
-    );
-    showToast("Aturan skor berhasil disimpan.");
-  };
-
-  const handleCreateNewVersion = () => {
-    const created = createNewTemplateVersion(template.id);
-    if (created) {
-      router.push(`/indikator/${created.id}`);
+    let unitId: string | undefined;
+    if (kind === "Ya/Tidak") {
+      unitId = matched?.type === "yes_no" ? matched.id : units.find((u) => u.type === "yes_no")?.id;
+      if (!unitId) {
+        showToast("Belum ada satuan bertipe Ya/Tidak. Tambahkan lebih dulu di Master > Satuan.", "error");
+        return;
+      }
+    } else {
+      unitId = matched?.id;
+      if (!unitId) {
+        showToast("Pilih satuan terlebih dahulu.", "error");
+        return;
+      }
     }
+
+    const res = await saveDetail(template.id, editingItemId, {
+      name: itemName,
+      description: itemDesc,
+      unitId,
+      target: Number(itemTarget) || 100,
+      weight: Math.max(1, Math.min(100, Number(itemWeight) || 10)),
+      kind,
+      direction: itemDirection,
+      scoreSource: itemScoreSource,
+    });
+    if (res.ok) setItemDrawerOpen(false); // gagal (mis. bobot > 100): toast, drawer tetap terbuka
+  };
+
+  const handleDeleteItem = async (itemId: string) => {
+    if (isLocked) return;
+    await deleteDetail(itemId);
+  };
+
+  const handleSaveScoreRules = async (itemId: string, rules: ScoreRule[]): Promise<ActionResult> => {
+    const item = template.items.find((i) => i.id === itemId);
+    const yesNo = item?.unitType === "yes_no" || item?.kind === "Ya/Tidak";
+    return saveScores(itemId, rules, yesNo);
+  };
+
+  const handleCreateNewVersion = async () => {
+    const res = await createNewVersion(template.id);
+    if (res.ok) router.push(`/indicator/${res.id}`);
   };
 
   return (
-    <AppShell breadcrumbs={[{ label: "Indikator KPI", href: "/indikator" }, { label: template.name }]}>
+    <AppShell breadcrumbs={[{ label: "Indikator KPI", href: "/indicator" }, { label: template.name }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
         {/* Blue Locked Banner */}
         {isLocked && (
@@ -281,7 +275,7 @@ function IndikatorDetailView({ template }: { template: KpiTemplate }) {
               (isActive ? (
                 <button
                   type="button"
-                  onClick={() => deactivateTemplate(template.id)}
+                  onClick={() => deactivateIndicator(template.id)}
                   className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors"
                 >
                   Nonaktifkan
@@ -291,7 +285,7 @@ function IndikatorDetailView({ template }: { template: KpiTemplate }) {
                   type="button"
                   disabled={!readiness.ready}
                   title={readiness.ready ? "Aktifkan indikator KPI" : "Lengkapi seluruh poin pada kartu Kesiapan untuk mengaktifkan"}
-                  onClick={() => activateTemplate(template.id)}
+                  onClick={() => activateIndicator(template.id)}
                   className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${readiness.ready ? "bg-primary hover:bg-primary-hover text-on-primary" : "bg-primary/40 text-on-primary cursor-not-allowed"}`}
                 >
                   Aktifkan
@@ -543,7 +537,7 @@ function IndikatorDetailView({ template }: { template: KpiTemplate }) {
                   const isCurrent = ver.id === template.id;
                   const inactiveLabel = ver.locked ? "Nonaktif" : "Draft";
                   return (
-                    <Link key={ver.id} href={`/indikator/${ver.id}`} className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg transition-colors ${isCurrent ? "bg-surface border border-border shadow-xs" : "hover:bg-surface"}`}>
+                    <Link key={ver.id} href={`/indicator/${ver.id}`} className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg transition-colors ${isCurrent ? "bg-surface border border-border shadow-xs" : "hover:bg-surface"}`}>
                       <span className={`text-[14px] tabular-nums ${verActive || isCurrent ? "font-semibold text-on-surface" : "text-on-surface-muted"}`}>v{ver.version || 1}</span>
                       {verActive ? (
                         <span className="px-2 py-0.5 rounded-full bg-success-soft text-on-success-soft text-[12px] font-medium">Aktif</span>

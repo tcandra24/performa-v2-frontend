@@ -2,10 +2,10 @@ import { api, bffApi } from "@/lib/api";
 import type { UserAccount } from "@/lib/types";
 
 export interface ApiUser {
-  id: number;
+  id: string; // UUID
   name: string;
   email: string;
-  employee_id: number | null;
+  employee_id: string | null;
   employee?: Record<string, unknown> | null;
   roles: string[];
   permissions: string[];

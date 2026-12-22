@@ -5,11 +5,14 @@ import { AlertCircle, Check, ChevronDown, Clock, Info, Search } from "lucide-rea
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
-import { usePerforma } from "@/context/PerformaContext";
-import { formatCurrentIndonesianDate } from "@/lib/kpi-calc";
-import type { ApproverLevelConfig, ApproverRule, UserAccount } from "@/lib/types";
+import { companyHooks } from "@/hooks/use-master";
+import { useApproverActions, useApproverRules } from "@/hooks/use-approvers";
+import type { ActionResult } from "@/hooks/use-org";
+import type { ApproverLevelConfig, ApproverRule, Company, UserAccount } from "@/lib/types";
 
 type LevelNumber = 1 | 2 | 3;
+
+const NO_COMPANIES: Company[] = [];
 
 const LEVEL_DEFAULT_TONE: Record<LevelNumber, "primary" | "info" | "success"> = {
   1: "primary",
@@ -273,9 +276,10 @@ function ApproverDrawerContent({ rule, users, onClose, onSave }: ApproverDrawerC
 }
 
 export default function PengaturanApproverPage() {
-  const { approverRules, setApproverRules, companies, areas, users, showToast } = usePerforma();
+  const companiesQ = companyHooks.useList();
+  const companies = companiesQ.data ?? NO_COMPANIES;
 
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>(() => companies[0]?.id ?? "comp-1");
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
 
   const activeCompanyId = useMemo(() => {
@@ -283,60 +287,46 @@ export default function PengaturanApproverPage() {
     return companies[0]?.id ?? "";
   }, [companies, selectedCompanyId]);
 
-  const companyAreaRows = useMemo(() => {
-    const company = companies.find((c) => c.id === activeCompanyId);
-    const rulesForCompany = approverRules.filter((r) => r.companyId === activeCompanyId);
-    const existingAreaIds = new Set(rulesForCompany.map((r) => r.areaId));
+  const { rules, users, isPending, error, usersError } = useApproverRules(activeCompanyId, companies);
+  const { saveApprovers } = useApproverActions();
 
-    // Also include any master areas under this company that do not yet have an explicit rule
-    const extraAreas = areas.filter((a) => a.companyId === activeCompanyId && !existingAreaIds.has(a.id));
-    const synthesized: ApproverRule[] = extraAreas.map((a) => ({
-      id: `rule-${a.id}`,
-      companyId: activeCompanyId,
-      companyName: company?.name ?? "",
-      areaId: a.id,
-      areaName: a.name,
-      updatedAt: "—",
-      levels: [
-        { level: 1, approverId: null, approverName: "", roleTitle: "" },
-        { level: 2, approverId: null, approverName: "", roleTitle: "" },
-        { level: 3, approverId: null, approverName: "", roleTitle: "" },
-      ],
-    }));
-
-    return [...rulesForCompany, ...synthesized];
-  }, [activeCompanyId, approverRules, areas, companies]);
+  const companyAreaRows = rules;
 
   const editingRule = useMemo(() => companyAreaRows.find((r) => r.id === editingRuleId) ?? null, [companyAreaRows, editingRuleId]);
 
-  const handleSaveRule = (ruleId: string, updatedLevels: ApproverLevelConfig[]) => {
+  const handleSaveRule = async (ruleId: string, updatedLevels: ApproverLevelConfig[]): Promise<ActionResult> => {
     const targetRow = companyAreaRows.find((r) => r.id === ruleId);
-    if (!targetRow) return;
+    if (!targetRow) return { ok: false, error: "Area tidak ditemukan." };
 
-    const updatedAt = formatCurrentIndonesianDate();
-
-    setApproverRules((prev) => {
-      const exists = prev.some((r) => r.id === ruleId);
-      if (exists) {
-        return prev.map((r) => (r.id === ruleId ? { ...r, levels: updatedLevels, updatedAt } : r));
-      }
-      return [
-        ...prev,
-        {
-          ...targetRow,
-          levels: updatedLevels,
-          updatedAt,
-        },
-      ];
+    const res = await saveApprovers({
+      companyId: targetRow.companyId,
+      areaId: targetRow.areaId,
+      areaName: targetRow.areaName,
+      levels: updatedLevels,
     });
-
-    setEditingRuleId(null);
-    showToast(`Pengaturan approver area ${targetRow.areaName} berhasil disimpan.`);
+    if (res.ok) setEditingRuleId(null); // gagal: toast tampil, drawer tetap terbuka
+    return res;
   };
 
   return (
     <AppShell breadcrumbs={[{ label: "Indikator KPI" }, { label: "Pengaturan Approver" }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
+        {(isPending || companiesQ.isPending) && (
+          <p role="status" className="text-[13px] text-on-surface-muted">
+            Memuat pengaturan approver...
+          </p>
+        )}
+        {(error || companiesQ.error) && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat pengaturan approver: {error ?? companiesQ.error?.message}
+          </div>
+        )}
+        {usersError && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-warning-soft border border-warning/20 text-[13px] text-on-warning-soft">
+            Daftar pengguna tidak bisa dimuat ({usersError}). Approver yang sudah ada tetap tampil, tetapi memilih approver baru memerlukan akses melihat pengguna.
+          </div>
+        )}
+
         {/* Page Header */}
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">

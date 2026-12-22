@@ -5,7 +5,9 @@ import { ArrowRight, Ban, Check, CheckCircle2, ChevronDown, Info, Network, Plus,
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
-import { usePerforma } from "@/context/PerformaContext";
+import { NO_GRANTS, useAssessorGrants, useCompanyLevelLimits, useGrantActions } from "@/hooks/use-grants";
+import type { ActionResult } from "@/hooks/use-org";
+import { useOrgData } from "@/hooks/use-org";
 import { formatIsoDateToIndonesian } from "@/lib/kpi-calc";
 import type { Company, SpecialAssessmentPermission } from "@/lib/types";
 
@@ -57,11 +59,11 @@ function getLevelExplanation(level: 1 | 2 | 3 | 4 | 5): React.ReactNode {
 interface PermissionFormProps {
   initialPermission: SpecialAssessmentPermission | null;
   onCancel: () => void;
-  onSave: (data: Omit<SpecialAssessmentPermission, "id">) => void;
+  onSave: (data: Omit<SpecialAssessmentPermission, "id">) => Promise<ActionResult>;
 }
 
 function SpecialPermissionDrawerForm({ initialPermission, onCancel, onSave }: PermissionFormProps) {
-  const { employees, orgNodes, companies, areas, departments, positions } = usePerforma();
+  const { employees, orgNodes, companies, areas, departments, positions } = useOrgData();
 
   const activeNodes = useMemo(() => orgNodes.filter((n) => n.active), [orgNodes]);
 
@@ -83,7 +85,7 @@ function SpecialPermissionDrawerForm({ initialPermission, onCancel, onSave }: Pe
   const [companyId, setCompanyId] = useState<string>(initialPermission?.companyId || companies[0]?.id || "");
   const [areaId, setAreaId] = useState<string>(initialPermission?.areaId || "");
   const [departmentId, setDepartmentId] = useState<string>(initialPermission?.departmentId || "");
-  const [positionLevel, setPositionLevel] = useState<string>(initialPermission?.positionLevel || "");
+  const [positionId, setPositionId] = useState<string>(initialPermission?.positionId || "");
   const [validFrom, setValidFrom] = useState<string>(initialPermission?.validFrom || "");
   const [validUntil, setValidUntil] = useState<string>(initialPermission?.validUntil || "");
   const [note, setNote] = useState<string>(initialPermission?.note || "");
@@ -102,15 +104,8 @@ function SpecialPermissionDrawerForm({ initialPermission, onCancel, onSave }: Pe
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
-  const companyAreas = useMemo(() => areas.filter((a) => a.companyId === companyId), [areas, companyId]);
-
-  const distinctPositionLevels = useMemo(() => {
-    const levels = new Set<string>(["Staf", "Supervisor", "Manager", "Direktur"]);
-    positions.forEach((p) => {
-      if (p.level) levels.add(p.level);
-    });
-    return Array.from(levels);
-  }, [positions]);
+  // Area di backend bersifat global (tidak per perusahaan)
+  const companyAreas = areas;
 
   const filteredEmployees = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -150,13 +145,9 @@ function SpecialPermissionDrawerForm({ initialPermission, onCancel, onSave }: Pe
 
   const handleCompanyChange = (nextCompanyId: string) => {
     setCompanyId(nextCompanyId);
-    const validArea = areas.some((a) => a.id === areaId && a.companyId === nextCompanyId);
-    if (!validArea) {
-      setAreaId("");
-    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (recipientType === "karyawan" && !recipientEmployeeId) {
       setError("Pilih karyawan penerima izin terlebih dahulu.");
@@ -175,19 +166,21 @@ function SpecialPermissionDrawerForm({ initialPermission, onCancel, onSave }: Pe
       return;
     }
 
-    onSave({
+    setError("");
+    const res = await onSave({
       recipientType,
       recipientEmployeeId: recipientType === "karyawan" ? recipientEmployeeId : undefined,
       recipientOrgNodeId: recipientType === "posisi" ? recipientOrgNodeId : undefined,
       companyId,
       areaId: areaId || null,
       departmentId: departmentId || null,
-      positionLevel: positionLevel || null,
+      positionId: positionId || null,
       validFrom: validFrom || null,
       validUntil: validUntil || null,
       note: note.trim(),
       active,
     });
+    if (!res.ok) setError(res.error || "Gagal menyimpan izin menilai."); // drawer tetap terbuka
   };
 
   return (
@@ -390,16 +383,19 @@ function SpecialPermissionDrawerForm({ initialPermission, onCancel, onSave }: Pe
           </label>
           <select
             id="izin-jabatan"
-            value={positionLevel}
-            onChange={(e) => setPositionLevel(e.target.value)}
+            value={positionId}
+            onChange={(e) => setPositionId(e.target.value)}
             className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-[14px] text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
           >
             <option value="">Semua</option>
-            {distinctPositionLevels.map((lvl) => (
-              <option key={lvl} value={lvl}>
-                {lvl}
-              </option>
-            ))}
+            {positions
+              .filter((p) => p.active || p.id === positionId)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.level ? ` (${p.level})` : ""}
+                </option>
+              ))}
           </select>
         </div>
       </section>
@@ -542,7 +538,12 @@ function LevelLimitDrawerForm({ company, initialLimit, onSave }: LevelLimitFormP
 }
 
 export default function IzinMenilaiPage() {
-  const { employees, orgNodes, companies, areas, departments, specialPermissions, companyLevelLimits, createSpecialPermission, updateSpecialPermission, deleteSpecialPermission, updateCompanyLevelLimit } = usePerforma();
+  const { employees, orgNodes, companies, areas, departments, positions, loading, error } = useOrgData();
+  const grantsQ = useAssessorGrants();
+  const specialPermissions = grantsQ.data ?? NO_GRANTS;
+  const limitsQ = useCompanyLevelLimits(companies);
+  const companyLevelLimits = limitsQ.data;
+  const { createGrant, updateGrant, deleteGrant, saveLevelLimit } = useGrantActions();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("izin-khusus");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -565,19 +566,16 @@ export default function IzinMenilaiPage() {
     setEditingPermission(null);
   };
 
-  const handleSavePermission = (data: Omit<SpecialAssessmentPermission, "id">) => {
-    if (editingPermission) {
-      updateSpecialPermission(editingPermission.id, data);
-    } else {
-      createSpecialPermission(data);
-    }
-    closePermissionDrawer();
+  const handleSavePermission = async (data: Omit<SpecialAssessmentPermission, "id">): Promise<ActionResult> => {
+    const res = editingPermission ? await updateGrant(editingPermission.id, data) : await createGrant(data);
+    if (res.ok) closePermissionDrawer(); // gagal: pesan tampil di dalam drawer
+    return res;
   };
 
   const editingCompany = useMemo(() => companies.find((c) => c.id === editingCompanyId) || null, [companies, editingCompanyId]);
 
   const getCompanyLimit = (companyId: string): 1 | 2 | 3 | 4 | 5 => {
-    return companyLevelLimits.find((c) => c.companyId === companyId)?.maxLevel ?? 1;
+    return companyLevelLimits.find((c) => c.companyId === companyId)?.maxLevel ?? 2; // default backend: 2
   };
 
   const getRecipientDisplayName = (perm: SpecialAssessmentPermission) => {
@@ -592,6 +590,17 @@ export default function IzinMenilaiPage() {
   return (
     <AppShell breadcrumbs={[{ label: "Struktur Organisasi" }, { label: "Izin Menilai" }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
+        {(loading || grantsQ.isPending || limitsQ.isPending) && (
+          <p role="status" className="text-[13px] text-on-surface-muted">
+            Memuat izin menilai...
+          </p>
+        )}
+        {(error || grantsQ.error || limitsQ.error) && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat data: {error ?? grantsQ.error?.message ?? limitsQ.error}
+          </div>
+        )}
+
         {/* Page Header */}
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1 max-w-2xl">
@@ -657,7 +666,7 @@ export default function IzinMenilaiPage() {
                     const companyName = companies.find((c) => c.id === perm.companyId)?.name || "Semua perusahaan";
                     const areaLabel = perm.areaId ? areas.find((a) => a.id === perm.areaId)?.name || "Area" : "Semua area";
                     const deptLabel = perm.departmentId ? departments.find((d) => d.id === perm.departmentId)?.name || "Departemen" : "Semua departemen";
-                    const posLabel = perm.positionLevel || "Semua jabatan";
+                    const posLabel = perm.positionId ? positions.find((p) => p.id === perm.positionId)?.name || "Jabatan" : "Semua jabatan";
 
                     return (
                       <article key={perm.id} className="p-4 flex flex-col gap-3">
@@ -743,7 +752,7 @@ export default function IzinMenilaiPage() {
                         const companyName = companies.find((c) => c.id === perm.companyId)?.name || "Semua perusahaan";
                         const areaLabel = perm.areaId ? areas.find((a) => a.id === perm.areaId)?.name || "Area" : "Semua area";
                         const deptLabel = perm.departmentId ? departments.find((d) => d.id === perm.departmentId)?.name || "Departemen" : "Semua departemen";
-                        const posLabel = perm.positionLevel || "Semua jabatan";
+                        const posLabel = perm.positionId ? positions.find((p) => p.id === perm.positionId)?.name || "Jabatan" : "Semua jabatan";
 
                         return (
                           <tr key={perm.id} className="hover:bg-surface-subtle/50 transition-colors">
@@ -914,9 +923,9 @@ export default function IzinMenilaiPage() {
             key={editingCompany.id}
             company={editingCompany}
             initialLimit={getCompanyLimit(editingCompany.id)}
-            onSave={(limit) => {
-              updateCompanyLevelLimit(editingCompany.id, limit);
-              setEditingCompanyId(null);
+            onSave={async (limit) => {
+              const res = await saveLevelLimit(editingCompany.id, editingCompany.name, limit);
+              if (res.ok) setEditingCompanyId(null);
             }}
           />
         )}
@@ -940,9 +949,9 @@ export default function IzinMenilaiPage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  deleteSpecialPermission(pendingDeletePerm.id);
-                  setPendingDeletePerm(null);
+                onClick={async () => {
+                  const res = await deleteGrant(pendingDeletePerm.id);
+                  if (res.ok) setPendingDeletePerm(null); // gagal: toast tampil, dialog tetap terbuka
                 }}
                 className="px-4 py-2 rounded-lg bg-danger hover:opacity-90 text-on-danger text-[14px] font-medium transition-opacity"
               >
