@@ -148,6 +148,8 @@ function NewOrgNodeDrawer({ defaultCompanyId, onClose }: { defaultCompanyId: str
   const [active, setActive] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
+  const [saving, setSaving] = useState(false);
+
   const candidateParents = useMemo(() => orgNodes.filter((n) => n.companyId === companyId), [orgNodes, companyId]);
 
   const getAreaName = (id: string) => areas.find((a) => a.id === id)?.name ?? "";
@@ -160,6 +162,7 @@ function NewOrgNodeDrawer({ defaultCompanyId, onClose }: { defaultCompanyId: str
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaving(true);
     const res = await createOrgNode({
       companyId,
       areaId,
@@ -174,6 +177,7 @@ function NewOrgNodeDrawer({ defaultCompanyId, onClose }: { defaultCompanyId: str
       setErrorMsg(res.error || "Gagal menyimpan node.");
       return;
     }
+    setSaving(false);
     onClose();
   };
 
@@ -189,8 +193,8 @@ function NewOrgNodeDrawer({ defaultCompanyId, onClose }: { defaultCompanyId: str
           <button type="button" onClick={onClose} className="px-4 py-2 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium">
             Batal
           </button>
-          <button type="submit" form="new-node-form" className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium">
-            Simpan
+          <button type="submit" disabled={saving} form="new-node-form" className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium disabled:opacity-60 disabled:cursor-not-allowed">
+            {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </>
       }
@@ -324,6 +328,8 @@ function EditOrgNodeDrawer({ node, onClose }: { node: OrgNode; onClose: () => vo
   const [label, setLabel] = useState<string>(node.label ?? "");
   const [active, setActive] = useState<boolean>(node.active);
 
+  const [saving, setSaving] = useState(false);
+
   const companyName = companies.find((c) => c.id === node.companyId)?.name ?? "";
   const areaName = areas.find((a) => a.id === node.areaId)?.name ?? "";
   const deptName = departments.find((d) => d.id === node.departmentId)?.name ?? "";
@@ -339,6 +345,7 @@ function EditOrgNodeDrawer({ node, onClose }: { node: OrgNode; onClose: () => vo
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (hasCycle) return;
+    setSaving(true);
     const res = await updateOrgNode(node.id, {
       slotNumber,
       parentNodeId,
@@ -347,6 +354,8 @@ function EditOrgNodeDrawer({ node, onClose }: { node: OrgNode; onClose: () => vo
     });
     if (res.ok) onClose();
     else showToast(res.error || "Gagal menyimpan node.", "error"); // mis. node masih punya karyawan aktif
+
+    setSaving(false);
   };
 
   return (
@@ -361,8 +370,8 @@ function EditOrgNodeDrawer({ node, onClose }: { node: OrgNode; onClose: () => vo
           <button type="button" onClick={onClose} className="px-4 py-2 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium">
             Batal
           </button>
-          <button type="submit" form="edit-node-form" disabled={hasCycle} className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed">
-            Simpan
+          <button type="submit" form="edit-node-form" disabled={hasCycle || saving} className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+            {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </>
       }

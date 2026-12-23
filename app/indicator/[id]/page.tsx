@@ -335,7 +335,7 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
                   isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-primary hover:bg-primary-hover text-on-primary"
                 }`}
               >
-                <Plus className="w-[18px] h-[18px]" />
+                <Plus className="w-4.5 h-4.5" />
                 <span>Tambah Butir</span>
               </button>
             </header>
@@ -537,9 +537,9 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
                   const status = chk.status || (chk.passed ? "passed" : "failed");
                   return (
                     <li key={chk.id} className="flex items-start gap-2.5">
-                      {status === "passed" && <CheckCircle2 className="w-[18px] h-[18px] text-success shrink-0 mt-0.5" />}
-                      {status === "pending" && <Clock className="w-[18px] h-[18px] text-warning shrink-0 mt-0.5" />}
-                      {status === "failed" && <XCircle className="w-[18px] h-[18px] text-danger shrink-0 mt-0.5" />}
+                      {status === "passed" && <CheckCircle2 className="w-4.5 h-4.5 text-success shrink-0 mt-0.5" />}
+                      {status === "pending" && <Clock className="w-4.5 h-4.5 text-warning shrink-0 mt-0.5" />}
+                      {status === "failed" && <XCircle className="w-4.5 h-4.5 text-danger shrink-0 mt-0.5" />}
                       <span className={`text-[14px] leading-5 ${status === "failed" ? "text-on-danger-soft" : "text-on-surface"}`}>{chk.label}</span>
                     </li>
                   );
@@ -870,7 +870,7 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
           <details open className="border border-border rounded-lg bg-surface-subtle p-3.5 group">
             <summary className="flex items-center justify-between cursor-pointer list-none text-[12px] font-medium text-on-surface">
               <span>Keterangan rumus</span>
-              <ChevronDown className="w-[18px] h-[18px] text-on-surface-muted transition-transform group-open:rotate-180" />
+              <ChevronDown className="w-4.5 h-4.5 text-on-surface-muted transition-transform group-open:rotate-180" />
             </summary>
             <div className="pt-3">
               <textarea

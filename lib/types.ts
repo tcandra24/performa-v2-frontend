@@ -8,6 +8,7 @@ export interface UserAccount {
   password: string;
   roleLabel: string;
   roleType: RoleType;
+  roles: string[];
   approverLevel?: 1 | 2 | 3;
   avatarTone: "primary" | "info" | "success" | "warning";
 }
@@ -299,4 +300,20 @@ export interface AppNotification {
   time: string;
   read: boolean;
   assessmentId?: string;
+}
+
+export interface NavItem {
+  href?: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: number;
+  tag?: string;
+  disabled?: boolean;
+  moduleIdToTrack?: "kpi" | "master" | "setting";
+  match: (p: string) => boolean;
+}
+
+export interface NavSection {
+  title: string | null;
+  items: NavItem[];
 }

@@ -89,7 +89,7 @@ function AssessmentDetailView({ assessment, employee, revising, onRevisingChange
   const filledCount = activeIndicators.filter((i) => i.realization !== null).length;
   const allFilled = filledCount === activeIndicators.length && activeIndicators.length > 0;
   const liveTotalScore = isDraft ? previewTotal(activeIndicators) : assessment.totalScore;
-  const progressPct = Math.min(100, Math.round((liveTotalScore / 5) * 100));
+  const progressPct = Math.min(100, Math.round((liveTotalScore / 4) * 100));
 
   // giliran & hak menyetujui diputuskan server (assessment.canApprove)
   const canCurrentUserApprove = isWaiting && currentUser && assessment.canApprove === true;
@@ -160,7 +160,7 @@ function AssessmentDetailView({ assessment, employee, revising, onRevisingChange
                 </button>
                 <button
                   type="button"
-                  disabled={savingDraft}
+                  disabled={savingDraft || savingSubmit}
                   onClick={async () => {
                     setSavingDraft(true);
                     await saveAssessment(assessment.id, draftIndicators, evaluatorNote);
@@ -173,7 +173,7 @@ function AssessmentDetailView({ assessment, employee, revising, onRevisingChange
                 <div className="relative flex flex-col items-start sm:items-center">
                   <button
                     type="button"
-                    disabled={!allFilled || savingSubmit}
+                    disabled={!allFilled || savingSubmit || savingDraft}
                     title={!allFilled ? "Lengkapi semua indikator" : "Ajukan untuk persetujuan"}
                     onClick={async () => {
                       setSavingSubmit(true);
@@ -640,8 +640,7 @@ function AssessmentDetailView({ assessment, employee, revising, onRevisingChange
         onClose={() => setRejectOpen(false)}
         onConfirm={async (reason) => {
           const res = await rejectAssessment(assessment.id, reason);
-          if (res.ok) setRejectOpen(false);
-          setRejectOpen(false);
+          if (res.ok) setRejectOpen(false); // gagal: toast tampil, drawer tetap terbuka
         }}
       />
     </AppShell>

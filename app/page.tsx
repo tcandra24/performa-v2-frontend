@@ -7,18 +7,24 @@ import { BarChart2, CheckCircle2, Clock, FileEdit, Plus, PlusCircle, Target } fr
 import { AppShell } from "@/components/AppShell";
 import { AvatarCircle, ScorePill, StatusBadge } from "@/components/StatusBadge";
 import { usePerforma } from "@/context/PerformaContext";
+import { NO_ASSESSMENTS, useAssessments, usePendingApprovals } from "@/hooks/use-assessments";
+import { monthNumber } from "@/lib/api/assessments";
 import { formatIndoNumber, getRoundedScoreLevel } from "@/lib/kpi-calc";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { currentUser, selectedPeriod, assessments, getEmployee, getPendingApprovalsForUser, openNewAssessmentDrawer } = usePerforma();
+  const { currentUser, selectedPeriod, openNewAssessmentDrawer } = usePerforma();
 
-  const periodAssessments = useMemo(() => assessments.filter((a) => a.periodLabel === selectedPeriod), [assessments, selectedPeriod]);
+  // periode "Maret 2026" -> bulan 3, tahun 2026; disaring di server
+  const [periodMonthName, periodYear] = selectedPeriod.split(" ");
+  const periodQ = useAssessments({
+    month: monthNumber(periodMonthName) || undefined,
+    year: Number(periodYear) || undefined,
+  });
+  const periodAssessments = periodQ.data ?? NO_ASSESSMENTS;
 
-  const pendingForMe = useMemo(() => {
-    if (!currentUser) return [];
-    return getPendingApprovalsForUser(currentUser.id);
-  }, [currentUser, getPendingApprovalsForUser]);
+  const pendingQ = usePendingApprovals({ enabled: !!currentUser });
+  const pendingForMe = pendingQ.data ?? NO_ASSESSMENTS;
 
   const waitingItems = useMemo(() => {
     if (pendingForMe.length > 0) return pendingForMe;
@@ -49,16 +55,24 @@ export default function DashboardPage() {
     });
   }, [periodAssessments]);
 
-  const recentAssessments = useMemo(() => {
-    const list = periodAssessments.length > 0 ? periodAssessments : assessments;
-    return list.slice(0, 6);
-  }, [periodAssessments, assessments]);
+  const recentAssessments = useMemo(() => periodAssessments.slice(0, 6), [periodAssessments]);
 
   const completionPct = periodAssessments.length ? Math.round((approvedCount / periodAssessments.length) * 100) : 0;
 
   return (
     <AppShell breadcrumbs={[{ label: "Performa", href: "/" }, { label: "Dashboard" }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
+        {periodQ.isPending && (
+          <p role="status" className="text-[13px] text-on-surface-muted">
+            Memuat ringkasan penilaian...
+          </p>
+        )}
+        {periodQ.isError && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat penilaian: {periodQ.error.message}
+          </div>
+        )}
+
         {/* Page Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="flex flex-col gap-1 min-w-0">
@@ -78,7 +92,7 @@ export default function DashboardPage() {
         {/* Four Stat Cards */}
         <section aria-label="Ringkasan statistik" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 items-stretch">
           {/* Stat 1 */}
-          <Link href="/persetujuan" className="h-full bg-surface border border-border rounded-xl p-4 sm:p-6 card-shadow flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors">
+          <Link href="/approval" className="h-full bg-surface border border-border rounded-xl p-4 sm:p-6 card-shadow flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors">
             <header className="flex items-center justify-between gap-3">
               <h2 className="text-[14px] font-normal text-on-surface-muted">Menunggu persetujuan saya</h2>
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-warning-soft text-on-warning-soft shrink-0">
@@ -92,7 +106,7 @@ export default function DashboardPage() {
           </Link>
 
           {/* Stat 2 */}
-          <Link href="/penilaian?status=draft" className="h-full bg-surface border border-border rounded-xl p-4 sm:p-6 card-shadow flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors">
+          <Link href="/assessment?status=draft" className="h-full bg-surface border border-border rounded-xl p-4 sm:p-6 card-shadow flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors">
             <header className="flex items-center justify-between gap-3">
               <h2 className="text-[14px] font-normal text-on-surface-muted">Draft penilaian</h2>
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-surface-muted text-on-surface-subtle shrink-0">
@@ -106,7 +120,7 @@ export default function DashboardPage() {
           </Link>
 
           {/* Stat 3 */}
-          <Link href="/penilaian?status=disetujui" className="h-full bg-surface border border-border rounded-xl p-4 sm:p-6 card-shadow flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors">
+          <Link href="/assessment?status=disetujui" className="h-full bg-surface border border-border rounded-xl p-4 sm:p-6 card-shadow flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors">
             <header className="flex items-center justify-between gap-3">
               <h2 className="text-[14px] font-normal text-on-surface-muted">Penilaian disetujui</h2>
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-success-soft text-on-success-soft shrink-0">
@@ -131,7 +145,7 @@ export default function DashboardPage() {
             </header>
             <div className="flex flex-col gap-1">
               <p className="text-[28px] leading-9 font-bold tracking-[-0.5px] text-on-surface tabular-nums">{formatIndoNumber(avgScore, 1)}</p>
-              <p className="text-[12px] leading-4 text-on-surface-muted">+0,2 poin dari Februari 2026</p>
+              <p className="text-[12px] leading-4 text-on-surface-muted">{avgScore > 0 ? `+${avgScore} poin dari bulan lalu` : "Belum ada penilaian"}</p>
             </div>
           </article>
         </section>
@@ -142,7 +156,7 @@ export default function DashboardPage() {
           <article className="lg:col-span-8 bg-surface border border-border rounded-xl card-shadow overflow-hidden">
             <header className="px-4 sm:px-6 py-4 border-b border-border flex items-center justify-between gap-4">
               <h2 className="text-[16px] font-semibold text-on-surface">Penilaian terbaru</h2>
-              <Link href="/penilaian" className="text-[12px] font-medium text-primary hover:text-primary-hover transition-colors">
+              <Link href="/assessment" className="text-[12px] font-medium text-primary hover:text-primary-hover transition-colors">
                 Lihat semua
               </Link>
             </header>
@@ -150,10 +164,10 @@ export default function DashboardPage() {
             {/* Mobile Card List */}
             <div className="md:hidden divide-y divide-border">
               {recentAssessments.map((asmt) => {
-                const emp = getEmployee(asmt.employeeId);
+                const emp = asmt.employee;
                 if (!emp) return null;
                 return (
-                  <button key={`m-${asmt.id}`} type="button" onClick={() => router.push(`/penilaian/${asmt.id}`)} className="w-full p-4 text-left hover:bg-surface-subtle transition-colors flex flex-col gap-2.5">
+                  <button key={`m-${asmt.id}`} type="button" onClick={() => router.push(`/assessment/${asmt.id}`)} className="w-full p-4 text-left hover:bg-surface-subtle transition-colors flex flex-col gap-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <AvatarCircle initials={emp.initials} tone={emp.avatarTone} size="md" />
@@ -203,10 +217,10 @@ export default function DashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {recentAssessments.map((asmt) => {
-                    const emp = getEmployee(asmt.employeeId);
+                    const emp = asmt.employee;
                     if (!emp) return null;
                     return (
-                      <tr key={asmt.id} onClick={() => router.push(`/penilaian/${asmt.id}`)} className="hover:bg-surface-subtle transition-colors cursor-pointer">
+                      <tr key={asmt.id} onClick={() => router.push(`/assessment/${asmt.id}`)} className="hover:bg-surface-subtle transition-colors cursor-pointer">
                         <td className="px-6 py-3.5">
                           <div className="flex items-center gap-3">
                             <AvatarCircle initials={emp.initials} tone={emp.avatarTone} size="md" />
@@ -251,7 +265,7 @@ export default function DashboardPage() {
 
               <div className="flex flex-col divide-y divide-border">
                 {waitingItems.slice(0, 3).map((item) => {
-                  const emp = getEmployee(item.employeeId);
+                  const emp = item.employee;
                   if (!emp) return null;
                   return (
                     <div key={item.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
@@ -264,7 +278,7 @@ export default function DashboardPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => router.push(`/penilaian/${item.id}`)}
+                        onClick={() => router.push(`/assessment/${item.id}`)}
                         className="px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[12px] font-medium transition-colors shrink-0"
                       >
                         Tinjau
@@ -290,7 +304,7 @@ export default function DashboardPage() {
                   <PlusCircle className="w-4.5 h-4.5" />
                   <span>Buat penilaian</span>
                 </button>
-                <Link href="/indikator" className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
+                <Link href="/indicator" className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
                   <Target className="w-4.5 h-4.5" />
                   <span>Lihat indikator</span>
                 </Link>

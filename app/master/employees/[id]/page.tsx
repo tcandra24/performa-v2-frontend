@@ -8,7 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { EditEmployeeDrawer } from "@/components/EditEmployeeDrawer";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle, ScorePill, StatusBadge } from "@/components/StatusBadge";
-import { usePerforma } from "@/context/PerformaContext";
+import { NO_ASSESSMENTS, useAssessments } from "@/hooks/use-assessments";
 import { useEmployeePlacements, useOrgActions, useOrgData, type ActionResult } from "@/hooks/use-org";
 import { formatIsoDateToIndonesian, getTodayIsoDate } from "@/lib/kpi-calc";
 import type { EmployeePlacement, PlacementType } from "@/lib/types";
@@ -317,7 +317,8 @@ function DetailKaryawanInner() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "ringkasan" ? "ringkasan" : "riwayat";
 
-  const { assessments } = usePerforma(); // penilaian masih data seed sampai Tahap 4
+  // riwayat penilaian karyawan ini (server membatasi sesuai hak akses Anda)
+  const { data: assessments = NO_ASSESSMENTS } = useAssessments({ employeeId: params.id });
   const { employees, companies, loading, error: orgError } = useOrgData();
   const { updateEmployeeProfile, updatePlacementDates, deletePlacement } = useOrgActions();
   const placementsQ = useEmployeePlacements(params.id);

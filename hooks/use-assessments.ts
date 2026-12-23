@@ -20,6 +20,8 @@ export interface AssessmentFilters {
   year?: number;
   status?: AssessmentStatus;
   employeeId?: string;
+  /** Cari nama karyawan (diproses server). */
+  search?: string;
 }
 
 /** Daftar penilaian; backend sudah membatasi sesuai hak akses pengguna. */
@@ -33,6 +35,7 @@ export function useAssessments(filters: AssessmentFilters = {}, options: { enabl
           year: filters.year,
           status: filters.status ? apiOfStatus(filters.status) : undefined,
           employee_id: filters.employeeId,
+          search: filters.search || undefined,
         })
       ).map(mapAssessmentItem),
     staleTime: 15_000,
@@ -63,11 +66,13 @@ export function useAssessment(id: string | undefined) {
 }
 
 /** Penilaian yang sedang menunggu giliran pengguna ini. */
-export function usePendingApprovals() {
+export function usePendingApprovals(options: { enabled?: boolean; poll?: boolean } = {}) {
   return useQuery<Assessment[], ApiError>({
     queryKey: qk.kpi("pending-approvals"),
     queryFn: async () => (await api<{ data: ApiAssessmentItem[] }>("/kpi/approvals/pending")).data.map(mapAssessmentItem),
     staleTime: 10_000,
+    enabled: options.enabled ?? true,
+    refetchInterval: options.poll ? 60_000 : false, // antrean/lencana disegarkan tiap menit
   });
 }
 

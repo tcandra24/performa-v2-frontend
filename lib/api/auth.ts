@@ -1,6 +1,6 @@
 import { api, bffApi } from "@/lib/api";
 import type { UserAccount } from "@/lib/types";
-
+import { capitalizeWords } from "@titocandradev/neatcore";
 export interface ApiUser {
   id: string; // UUID
   name: string;
@@ -38,7 +38,8 @@ export const toUserAccount = (u: ApiUser): UserAccount => ({
   email: u.email,
   password: "",
   initials: initialsOf(u.name),
-  roleLabel: u.roles[0] ?? "Pengguna",
+  roleLabel: capitalizeWords(u.roles[0]) ?? "Pengguna",
   roleType: u.roles.includes("admin") ? "admin" : "penilai",
+  roles: u.roles.map((role) => capitalizeWords(role)),
   avatarTone: "primary",
 });

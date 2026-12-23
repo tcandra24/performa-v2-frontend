@@ -1,26 +1,15 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { AlertCircle } from 'lucide-react';
-import type { Assessment, Employee } from '@/lib/types';
-import { formatIndoNumber } from '@/lib/kpi-calc';
-import { RightDrawer } from './RightDrawer';
-import { AvatarCircle } from './StatusBadge';
+import React, { useState } from "react";
+import { AlertCircle } from "lucide-react";
+import type { Assessment, Employee } from "@/lib/types";
+import { formatIndoNumber } from "@/lib/kpi-calc";
+import { RightDrawer } from "./RightDrawer";
+import { AvatarCircle } from "./StatusBadge";
 
-export function ApproveAssessmentDrawer({
-  assessment,
-  employee,
-  open,
-  onClose,
-  onConfirm,
-}: {
-  assessment: Assessment | null;
-  employee: Employee | undefined;
-  open: boolean;
-  onClose: () => void;
-  onConfirm: (note: string) => void;
-}) {
-  const [note, setNote] = useState('');
+export function ApproveAssessmentDrawer({ assessment, employee, open, onClose, onConfirm }: { assessment: Assessment | null; employee: Employee | undefined; open: boolean; onClose: () => void; onConfirm: (note: string) => void }) {
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
 
   if (!assessment || !employee) return null;
 
@@ -28,10 +17,12 @@ export function ApproveAssessmentDrawer({
   const currentLevel = assessment.currentLevel || 1;
   const isFinal = currentLevel >= maxLevel;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onConfirm(note);
-    setNote('');
+    setSaving(true);
+    await onConfirm(note);
+    setNote("");
+    setSaving(false);
   };
 
   return (
@@ -39,26 +30,14 @@ export function ApproveAssessmentDrawer({
       open={open}
       onClose={onClose}
       title="Setujui Penilaian"
-      description={
-        isFinal
-          ? 'Persetujuan akhir akan mengesahkan penilaian KPI ini.'
-          : 'Penilaian akan diteruskan ke approver level berikutnya.'
-      }
+      description={isFinal ? "Persetujuan akhir akan mengesahkan penilaian KPI ini." : "Penilaian akan diteruskan ke approver level berikutnya."}
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors"
-          >
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
             Batal
           </button>
-          <button
-            type="submit"
-            form="approve-form"
-            className="px-4 py-2 rounded-lg bg-success hover:bg-success/90 text-on-primary text-[14px] font-medium transition-colors"
-          >
-            Setujui
+          <button type="submit" form="approve-form" className="px-4 py-2 rounded-lg bg-success hover:bg-success/90 text-on-primary text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed" disabled={saving}>
+            {saving ? "Menyimpan..." : "Setujui"}
           </button>
         </>
       }
@@ -73,9 +52,7 @@ export function ApproveAssessmentDrawer({
                 {employee.positionName} • {employee.departmentName} • {employee.areaName}
               </span>
               <div className="flex flex-wrap items-center gap-2 mt-1">
-                <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-[12px] font-medium text-on-surface-subtle">
-                  {assessment.periodLabel}
-                </span>
+                <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-[12px] font-medium text-on-surface-subtle">{assessment.periodLabel}</span>
                 <span className="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">
                   Level {currentLevel} dari {maxLevel}
                 </span>
@@ -84,9 +61,7 @@ export function ApproveAssessmentDrawer({
           </div>
           <div className="flex flex-row sm:flex-col items-baseline sm:items-end justify-between sm:justify-start shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border">
             <span className="text-[12px] text-on-surface-muted">Total nilai</span>
-            <span className="text-[20px] font-semibold text-on-surface tabular-nums">
-              {formatIndoNumber(assessment.totalScore, 1)}
-            </span>
+            <span className="text-[20px] font-semibold text-on-surface tabular-nums">{formatIndoNumber(assessment.totalScore, 1)}</span>
           </div>
         </div>
 
@@ -102,30 +77,17 @@ export function ApproveAssessmentDrawer({
             placeholder="Tambahkan catatan persetujuan jika diperlukan..."
             className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
-          <p className="text-[12px] text-on-surface-muted">
-            Catatan ini akan terlihat pada riwayat alur persetujuan.
-          </p>
+          <p className="text-[12px] text-on-surface-muted">Catatan ini akan terlihat pada riwayat alur persetujuan.</p>
         </div>
       </form>
     </RightDrawer>
   );
 }
 
-export function RejectAssessmentDrawer({
-  assessment,
-  employee,
-  open,
-  onClose,
-  onConfirm,
-}: {
-  assessment: Assessment | null;
-  employee: Employee | undefined;
-  open: boolean;
-  onClose: () => void;
-  onConfirm: (reason: string) => void;
-}) {
-  const [reason, setReason] = useState('');
+export function RejectAssessmentDrawer({ assessment, employee, open, onClose, onConfirm }: { assessment: Assessment | null; employee: Employee | undefined; open: boolean; onClose: () => void; onConfirm: (reason: string) => void }) {
+  const [reason, setReason] = useState("");
   const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   if (!assessment || !employee) return null;
 
@@ -134,19 +96,21 @@ export function RejectAssessmentDrawer({
 
   const handleClose = () => {
     setError(false);
-    setReason('');
+    setReason("");
     onClose();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) {
       setError(true);
       return;
     }
-    onConfirm(reason.trim());
-    setReason('');
+    setSaving(true);
+    await onConfirm(reason.trim());
+    setReason("");
     setError(false);
+    setSaving(false);
   };
 
   return (
@@ -157,19 +121,11 @@ export function RejectAssessmentDrawer({
       description="Berikan alasan yang jelas agar penilai dapat melakukan revisi."
       footer={
         <>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors"
-          >
+          <button type="button" onClick={handleClose} className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
             Batal
           </button>
-          <button
-            type="submit"
-            form="reject-form"
-            className="px-4 py-2 rounded-lg bg-danger hover:bg-danger/90 text-on-danger text-[14px] font-medium transition-colors"
-          >
-            Tolak
+          <button type="submit" form="reject-form" className="px-4 py-2 rounded-lg bg-danger hover:bg-danger/90 text-on-danger text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed" disabled={saving}>
+            {saving ? "Menyimpan..." : "Tolak"}
           </button>
         </>
       }
@@ -184,9 +140,7 @@ export function RejectAssessmentDrawer({
                 {employee.positionName} • {employee.departmentName} • {employee.areaName}
               </span>
               <div className="flex flex-wrap items-center gap-2 mt-1">
-                <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-[12px] font-medium text-on-surface-subtle">
-                  {assessment.periodLabel}
-                </span>
+                <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-[12px] font-medium text-on-surface-subtle">{assessment.periodLabel}</span>
                 <span className="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">
                   Level {currentLevel} dari {maxLevel}
                 </span>
@@ -195,9 +149,7 @@ export function RejectAssessmentDrawer({
           </div>
           <div className="flex flex-row sm:flex-col items-baseline sm:items-end justify-between sm:justify-start shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border">
             <span className="text-[12px] text-on-surface-muted">Total nilai</span>
-            <span className="text-[20px] font-semibold text-on-surface tabular-nums">
-              {formatIndoNumber(assessment.totalScore, 1)}
-            </span>
+            <span className="text-[20px] font-semibold text-on-surface tabular-nums">{formatIndoNumber(assessment.totalScore, 1)}</span>
           </div>
         </div>
 
@@ -216,9 +168,7 @@ export function RejectAssessmentDrawer({
             aria-invalid={error}
             placeholder="Tuliskan bagian yang perlu diperbaiki..."
             className={`w-full px-3 py-2 rounded-lg border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:ring-2 ${
-              error
-                ? 'border-danger focus:border-danger focus:ring-danger/20'
-                : 'border-border focus:border-primary focus:ring-primary/20'
+              error ? "border-danger focus:border-danger focus:ring-danger/20" : "border-border focus:border-primary focus:ring-primary/20"
             }`}
           />
           {error && (
@@ -227,9 +177,7 @@ export function RejectAssessmentDrawer({
               <span>Catatan wajib diisi</span>
             </p>
           )}
-          <p className="text-[12px] text-on-surface-muted">
-            Penilai akan menerima catatan ini untuk merevisi
-          </p>
+          <p className="text-[12px] text-on-surface-muted">Penilai akan menerima catatan ini untuk merevisi</p>
         </div>
       </form>
     </RightDrawer>

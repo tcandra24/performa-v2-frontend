@@ -7,29 +7,43 @@ import { AppShell } from "@/components/AppShell";
 import { ApproveAssessmentDrawer, RejectAssessmentDrawer } from "@/components/ApprovalActionDrawers";
 import { AvatarCircle, ScorePill, StatusBadge } from "@/components/StatusBadge";
 import { usePerforma } from "@/context/PerformaContext";
+import { NO_ASSESSMENTS, useAssessmentActions, useAssessments, usePendingApprovals } from "@/hooks/use-assessments";
 import type { Assessment } from "@/lib/types";
 
 export default function PersetujuanPage() {
   const router = useRouter();
-  const { currentUser, assessments, getEmployee, getPendingApprovalsForUser, approveAssessment, rejectAssessment } = usePerforma();
+  const { currentUser } = usePerforma();
+  const { approveAssessment, rejectAssessment } = useAssessmentActions();
 
   const [tab, setTab] = useState<"pending" | "history">("pending");
   const [approveTarget, setApproveTarget] = useState<Assessment | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Assessment | null>(null);
 
-  const pendingList = useMemo(() => {
-    if (!currentUser) return [];
-    return getPendingApprovalsForUser(currentUser.id);
-  }, [currentUser, getPendingApprovalsForUser]);
+  // antrean: server menentukan penilaian yang sedang menunggu giliran pengguna ini
+  const pendingQ = usePendingApprovals();
+  const pendingList = pendingQ.data ?? NO_ASSESSMENTS;
 
+  // riwayat: dimuat saat tab dibuka; difilter ke penilaian yang pernah Anda putuskan
+  const historyQ = useAssessments({}, { enabled: tab === "history" });
   const historyList = useMemo(() => {
     if (!currentUser) return [];
-    return assessments.filter((a) => a.approvalFlow.some((s) => s.approverId === currentUser.id && (s.status === "disetujui" || s.status === "ditolak")));
-  }, [assessments, currentUser]);
+    return (historyQ.data ?? NO_ASSESSMENTS).filter((a) => a.actedApproverIds?.includes(currentUser.id));
+  }, [historyQ.data, currentUser]);
 
   return (
     <AppShell breadcrumbs={[{ label: "Performa", href: "/" }, { label: "Persetujuan" }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
+        {(pendingQ.isPending || (tab === "history" && historyQ.isPending)) && (
+          <p role="status" className="text-[13px] text-on-surface-muted">
+            Memuat data persetujuan...
+          </p>
+        )}
+        {(pendingQ.isError || (tab === "history" && historyQ.isError)) && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat data: {pendingQ.error?.message ?? historyQ.error?.message}
+          </div>
+        )}
+
         {/* Page Header */}
         <header className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="flex flex-col gap-1 min-w-0">
@@ -68,7 +82,7 @@ export default function PersetujuanPage() {
             {pendingList.length > 0 ? (
               <section aria-label="Daftar penilaian menunggu persetujuan" className="flex flex-col gap-4">
                 {pendingList.map((asmt) => {
-                  const emp = getEmployee(asmt.employeeId);
+                  const emp = asmt.employee;
                   if (!emp) return null;
                   const maxLevel = asmt.approvalFlow.length || 3;
                   return (
@@ -99,7 +113,7 @@ export default function PersetujuanPage() {
                       <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full md:w-auto shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border">
                         <button
                           type="button"
-                          onClick={() => router.push(`/penilaian/${asmt.id}`)}
+                          onClick={() => router.push(`/assessment/${asmt.id}`)}
                           className="px-3 sm:px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[13px] sm:text-[14px] font-medium transition-colors"
                         >
                           Tinjau
@@ -140,7 +154,7 @@ export default function PersetujuanPage() {
           <section aria-label="Riwayat keputusan" className="flex flex-col gap-4">
             {historyList.length > 0 ? (
               historyList.map((asmt) => {
-                const emp = getEmployee(asmt.employeeId);
+                const emp = asmt.employee;
                 if (!emp) return null;
                 const myStep = asmt.approvalFlow.find((s) => s.approverId === currentUser?.id);
                 return (
@@ -158,15 +172,21 @@ export default function PersetujuanPage() {
                           {emp.positionName} • {emp.departmentName} • {emp.areaName}
                         </p>
                         <p className="text-[12px] text-on-surface-muted">
-                          Keputusan Anda (Level {myStep?.level}): <span className="font-semibold text-on-surface">{myStep?.status === "disetujui" ? "Disetujui" : "Ditolak"}</span>
-                          {myStep?.timestamp ? ` pada ${myStep.timestamp}` : ""}
-                          {myStep?.note ? ` — "${myStep.note}"` : ""}
+                          {myStep && (myStep.status === "disetujui" || myStep.status === "ditolak") ? (
+                            <>
+                              Keputusan Anda (Level {myStep.level}): <span className="font-semibold text-on-surface">{myStep.status === "disetujui" ? "Disetujui" : "Ditolak"}</span>
+                              {myStep.timestamp ? ` pada ${myStep.timestamp}` : ""}
+                              {myStep.note ? ` — "${myStep.note}"` : ""}
+                            </>
+                          ) : (
+                            "Anda pernah memutuskan pada revisi sebelumnya. Buka detail untuk melihat riwayatnya."
+                          )}
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => router.push(`/penilaian/${asmt.id}`)}
+                      onClick={() => router.push(`/assessment/${asmt.id}`)}
                       className="w-full md:w-auto px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors"
                     >
                       Lihat Detail
@@ -184,23 +204,25 @@ export default function PersetujuanPage() {
       {/* Drawers */}
       <ApproveAssessmentDrawer
         assessment={approveTarget}
-        employee={approveTarget ? getEmployee(approveTarget.employeeId) : undefined}
+        employee={approveTarget?.employee}
         open={Boolean(approveTarget)}
         onClose={() => setApproveTarget(null)}
-        onConfirm={(note) => {
-          if (approveTarget) approveAssessment(approveTarget.id, note);
-          setApproveTarget(null);
+        onConfirm={async (note) => {
+          if (!approveTarget) return;
+          const res = await approveAssessment(approveTarget.id, note);
+          if (res.ok) setApproveTarget(null); // gagal: toast tampil, drawer tetap terbuka
         }}
       />
 
       <RejectAssessmentDrawer
         assessment={rejectTarget}
-        employee={rejectTarget ? getEmployee(rejectTarget.employeeId) : undefined}
+        employee={rejectTarget?.employee}
         open={Boolean(rejectTarget)}
         onClose={() => setRejectTarget(null)}
-        onConfirm={(reason) => {
-          if (rejectTarget) rejectAssessment(rejectTarget.id, reason);
-          setRejectTarget(null);
+        onConfirm={async (reason) => {
+          if (!rejectTarget) return;
+          const res = await rejectAssessment(rejectTarget.id, reason);
+          if (res.ok) setRejectTarget(null);
         }}
       />
     </AppShell>

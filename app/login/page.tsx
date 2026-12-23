@@ -40,26 +40,20 @@ export default function LoginPage() {
         </div>
 
         <div className="flex flex-col gap-5 sm:gap-8 max-w-lg relative z-10">
-          <h1 className="text-[24px] sm:text-[28px] leading-8 sm:leading-[36px] font-bold tracking-[-0.5px] text-on-primary text-balance">Penilaian kinerja yang jelas dan adil</h1>
+          <h1 className="text-[24px] sm:text-[28px] leading-8 sm:leading-9 font-bold tracking-[-0.5px] text-on-primary text-balance">Sistem Management Performa</h1>
 
           <ul className="flex flex-col gap-2.5 sm:gap-3.5">
             <li className="flex items-center gap-3">
               <span className="w-6 h-6 rounded-full bg-surface/15 flex items-center justify-center shrink-0">
                 <Check className="w-4 h-4 text-on-primary" />
               </span>
-              <span className="text-[14px] leading-5 text-on-primary">Indikator terukur</span>
+              <span className="text-[14px] leading-5 text-on-primary">Penilaian KPI</span>
             </li>
             <li className="flex items-center gap-3">
               <span className="w-6 h-6 rounded-full bg-surface/15 flex items-center justify-center shrink-0">
                 <Check className="w-4 h-4 text-on-primary" />
               </span>
-              <span className="text-[14px] leading-5 text-on-primary">Persetujuan berjenjang</span>
-            </li>
-            <li className="flex items-center gap-3">
-              <span className="w-6 h-6 rounded-full bg-surface/15 flex items-center justify-center shrink-0">
-                <Check className="w-4 h-4 text-on-primary" />
-              </span>
-              <span className="text-[14px] leading-5 text-on-primary">Laporan PDF resmi</span>
+              <span className="text-[14px] leading-5 text-on-primary">Laporan Bulanan</span>
             </li>
           </ul>
 
@@ -83,13 +77,13 @@ export default function LoginPage() {
         </div>
 
         <div className="relative z-10">
-          <p className="text-[12px] text-on-primary/80">Sistem Penilaian KPI &amp; Persetujuan Karyawan</p>
+          <p className="text-[12px] text-on-primary/80">Dibuat oleh Fuboru Indonesia</p>
         </div>
       </section>
 
       {/* Right Half: Login Card */}
       <section className="bg-surface flex items-center justify-center p-4 sm:p-8 lg:p-16">
-        <div className="w-full max-w-[420px] flex flex-col gap-5">
+        <div className="w-full max-w-105 flex flex-col gap-5">
           <div className="bg-surface border border-border rounded-xl p-5 sm:p-8 card-shadow flex flex-col gap-6">
             <header className="flex flex-col gap-1.5">
               <h2 className="text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">Masuk ke Performa</h2>
@@ -98,7 +92,7 @@ export default function LoginPage() {
 
             {errorMsg && (
               <div role="alert" className="rounded-lg bg-danger-soft border border-danger/30 px-4 py-3 flex items-center gap-2.5 text-on-danger-soft">
-                <AlertCircle className="w-[18px] h-[18px] text-danger shrink-0" />
+                <AlertCircle className="w-4.5 h-4.5 text-danger shrink-0" />
                 <span className="text-[12px] font-medium">{errorMsg}</span>
               </div>
             )}
@@ -149,7 +143,7 @@ export default function LoginPage() {
                     aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-7 h-7 rounded text-on-surface-muted hover:text-on-surface transition-colors"
                   >
-                    {showPassword ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
+                    {showPassword ? <EyeOff className="w-4.5 h-4.5" /> : <Eye className="w-4.5 h-4.5" />}
                   </button>
                 </div>
               </div>

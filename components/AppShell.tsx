@@ -6,12 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   AlertCircle,
-  BarChart3,
   Bell,
   Briefcase,
   Building,
   Building2,
-  CalendarCheck2,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -29,7 +27,6 @@ import {
   Network,
   PanelLeftClose,
   PanelLeftOpen,
-  RotateCcw,
   Ruler,
   Search,
   Settings,
@@ -45,37 +42,34 @@ import { usePerforma } from "@/context/PerformaContext";
 import { getActiveModule } from "@/lib/modules";
 import { NewAssessmentDrawer } from "./NewAssessmentDrawer";
 import { AvatarCircle } from "./StatusBadge";
+import { MONTH_NAMES } from "@/lib/api/assessments";
+import { NO_ASSESSMENTS, useAssessments, usePendingApprovals } from "@/hooks/use-assessments";
+import { useDebounced } from "@/hooks/use-debounced";
+import { useNotifications } from "@/hooks/use-notifications";
+
+import { NavSection } from "@/lib/types";
 
 import { MobileModuleList, SidebarModulePopover, TopBarModuleLauncher, useRecentModuleIds } from "./ModuleSwitcher";
-
-import Image from "next/image";
 
 interface AppShellProps {
   breadcrumbs?: { label: string; href?: string }[];
   children: React.ReactNode;
 }
 
+/** 12 bulan terakhir (bulan berjalan di urutan pertama), mis. "Desember 2026". */
+const PERIOD_OPTIONS = Array.from({ length: 12 }, (_, i) => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - i);
+  return `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+});
+
 export function AppShell({ breadcrumbs, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const {
-    hydrated,
-    currentUser,
-    logout,
-    selectedPeriod,
-    setSelectedPeriod,
-    globalSearch,
-    setGlobalSearch,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    getPendingApprovalsForUser,
-    assessments,
-    getEmployee,
-    notifications,
-    markAllNotificationsRead,
-    toast,
-    dismissToast,
-  } = usePerforma();
+  const { hydrated, currentUser, logout, selectedPeriod, setSelectedPeriod, globalSearch, setGlobalSearch, sidebarCollapsed, setSidebarCollapsed, toast, dismissToast } = usePerforma();
+
+  const { notifications, unreadCount: unreadNotifs, markAllRead: markAllNotificationsRead } = useNotifications();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileModuleExpanded, setMobileModuleExpanded] = useState(false);
@@ -139,21 +133,18 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
     };
   }, []);
 
-  const pendingApprovals = useMemo(() => {
-    if (!currentUser) return [];
-    return getPendingApprovalsForUser(currentUser.id);
-  }, [currentUser, getPendingApprovalsForUser]);
+  // jumlah antrean persetujuan untuk lencana menu (disegarkan tiap menit)
+  const pendingQ = usePendingApprovals({ enabled: !!currentUser, poll: true });
+  const pendingApprovals = pendingQ.data ?? NO_ASSESSMENTS;
 
-  const unreadNotifs = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  // pencarian global: nama karyawan, diproses server setelah jeda mengetik
+  const debouncedSearch = useDebounced(globalSearch.trim(), 300);
+  const searchQ = useAssessments({ search: debouncedSearch }, { enabled: !!currentUser && debouncedSearch.length >= 2 });
 
   const searchResults = useMemo(() => {
-    const q = globalSearch.trim().toLowerCase();
-    if (!q) return [];
-    return assessments
-      .map((a) => ({ assessment: a, employee: getEmployee(a.employeeId) }))
-      .filter(({ assessment, employee }) => employee && (employee.name.toLowerCase().includes(q) || employee.departmentName.toLowerCase().includes(q) || assessment.periodLabel.toLowerCase().includes(q)))
-      .slice(0, 6);
-  }, [globalSearch, assessments, getEmployee]);
+    if (debouncedSearch.length < 2) return [];
+    return (searchQ.data ?? NO_ASSESSMENTS).flatMap((a) => (a.employee ? [{ assessment: a, employee: a.employee }] : [])).slice(0, 6);
+  }, [debouncedSearch, searchQ.data]);
 
   if (!hydrated || !currentUser) {
     return (
@@ -165,22 +156,6 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
       </div>
     );
   }
-
-  type NavItem = {
-    href?: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
-    tag?: string;
-    disabled?: boolean;
-    moduleIdToTrack?: "kpi" | "master" | "setting";
-    match: (p: string) => boolean;
-  };
-
-  type NavSection = {
-    title: string | null;
-    items: NavItem[];
-  };
 
   let navSections: NavSection[] = [];
   if (activeModule.id === "home") {
@@ -533,7 +508,12 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                 <AvatarCircle initials={currentUser.initials} tone={currentUser.avatarTone} size="md" />
                 <div className="flex flex-col min-w-0">
                   <span className="text-[14px] font-semibold text-on-surface truncate">{currentUser.name}</span>
-                  <span className="text-[12px] text-on-surface-muted truncate">{currentUser.roleLabel}</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[12px] text-on-surface-muted truncate">{currentUser.roleLabel}</span>
+                    {currentUser.roles.length > 1 && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-soft text-on-primary-soft text-[10px] font-semibold leading-none tabular-nums shrink-0">{currentUser.roles.length} Role</span>
+                    )}
+                  </div>
                 </div>
               </div>
               <button
@@ -728,11 +708,13 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                   value={selectedPeriod}
                   onChange={(e) => setSelectedPeriod(e.target.value)}
                   aria-label="Pilih periode penilaian"
-                  className="appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-border bg-surface text-[14px] font-medium text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                  className="appearance-none pl-2.5 pr-7 sm:pl-3 sm:pr-8 py-1.5 rounded-lg border border-border bg-surface text-[12px] sm:text-[14px] font-medium text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
                 >
-                  <option value="Maret 2026">Maret 2026</option>
-                  <option value="Februari 2026">Februari 2026</option>
-                  <option value="Januari 2026">Januari 2026</option>
+                  {PERIOD_OPTIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown className="w-4 h-4 text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -765,13 +747,14 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                     )}
                   </div>
                   <div className="divide-y divide-border max-h-72 overflow-y-auto">
+                    {notifications.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-on-surface-muted">Belum ada notifikasi.</p>}
                     {notifications.map((n) => (
                       <button
                         key={n.id}
                         type="button"
                         onClick={() => {
                           setNotifOpen(false);
-                          if (n.assessmentId) router.push(`/assessment/${n.assessmentId}`);
+                          if (n.assessmentId) router.push(`/penilaian/${n.assessmentId}`);
                         }}
                         className={`w-full px-4 py-3 text-left hover:bg-surface-subtle transition-colors flex flex-col gap-1 ${n.read ? "opacity-75" : "bg-primary-soft/20"}`}
                       >
@@ -818,6 +801,17 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                     <p className="text-[14px] font-semibold text-on-surface">{currentUser.name}</p>
                     <p className="text-[12px] text-on-surface-muted">{currentUser.email}</p>
                     <p className="text-[11px] font-medium text-primary mt-0.5">{currentUser.roleLabel}</p>
+                    {currentUser.roles.length > 1 && (
+                      <div className="flex flex-wrap items-center gap-1 mt-2">
+                        {currentUser.roles.map((role) => {
+                          return (
+                            <span key={role} className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium leading-tight bg-primary-soft text-on-primary-soft">
+                              {role}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   <div className="p-2 flex flex-col gap-1">
