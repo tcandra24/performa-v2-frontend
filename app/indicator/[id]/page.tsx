@@ -101,6 +101,8 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
   const [itemDirection, setItemDirection] = useState<IndicatorDirection>("Makin tinggi makin baik");
   const [itemScoreSource, setItemScoreSource] = useState<IndicatorScoreSource>("Pencapaian");
 
+  const [saving, setSaving] = useState(false);
+
   // Score Rules Drawer state
   const [scoreRuleItemId, setScoreRuleItemId] = useState<string | null>(null);
   const activeScoreRuleItem = useMemo(() => template.items.find((i) => i.id === scoreRuleItemId) || null, [template.items, scoreRuleItemId]);
@@ -117,6 +119,7 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
   const handleSaveHeader = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hdrName.trim()) return;
+    setSaving(true);
     const res = await updateIndicator(template.id, {
       name: hdrName,
       companyId: hdrCompanyId,
@@ -125,6 +128,8 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
       positionId: hdrPosId,
     });
     if (res.ok) setEditHeaderOpen(false); // gagal: alasan tampil sebagai toast
+
+    setSaving(false);
   };
 
   const editingItem = useMemo(() => (editingItemId ? template.items.find((i) => i.id === editingItemId) : undefined), [template.items, editingItemId]);
@@ -180,6 +185,8 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
       }
     }
 
+    setSaving(true);
+
     const res = await saveDetail(template.id, editingItemId, {
       name: itemName,
       description: itemDesc,
@@ -191,6 +198,8 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
       scoreSource: itemScoreSource,
     });
     if (res.ok) setItemDrawerOpen(false); // gagal (mis. bobot > 100): toast, drawer tetap terbuka
+
+    setSaving(false);
   };
 
   const handleDeleteItem = async (itemId: string) => {
@@ -275,20 +284,29 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
               (isActive ? (
                 <button
                   type="button"
-                  onClick={() => deactivateIndicator(template.id)}
-                  className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors"
+                  onClick={async () => {
+                    setSaving(true);
+                    await deactivateIndicator(template.id);
+                    setSaving(false);
+                  }}
+                  disabled={saving}
+                  className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Nonaktifkan
+                  {saving ? "Menonaktifkan..." : "Nonaktifkan"}
                 </button>
               ) : (
                 <button
                   type="button"
-                  disabled={!readiness.ready}
+                  disabled={!readiness.ready || saving}
                   title={readiness.ready ? "Aktifkan indikator KPI" : "Lengkapi seluruh poin pada kartu Kesiapan untuk mengaktifkan"}
-                  onClick={() => activateIndicator(template.id)}
-                  className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${readiness.ready ? "bg-primary hover:bg-primary-hover text-on-primary" : "bg-primary/40 text-on-primary cursor-not-allowed"}`}
+                  onClick={async () => {
+                    setSaving(true);
+                    await activateIndicator(template.id);
+                    setSaving(false);
+                  }}
+                  className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${readiness.ready ? "bg-primary hover:bg-primary-hover text-on-primary disabled:opacity-60 disabled:cursor-not-allowed" : "bg-primary/40 text-on-primary cursor-not-allowed"}`}
                 >
-                  Aktifkan
+                  {saving ? "Mengaktifkan..." : "Aktifkan"}
                 </button>
               ))}
           </div>
@@ -564,8 +582,8 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
             <button type="button" onClick={() => setEditHeaderOpen(false)} className="px-4 py-2 rounded-lg bg-surface border border-border text-on-surface text-[14px] font-medium">
               Batal
             </button>
-            <button type="submit" form="edit-tpl-form" className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium">
-              Simpan
+            <button type="submit" disabled={saving} form="edit-tpl-form" className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium disabled:opacity-60 disabled:cursor-not-allowed">
+              {saving ? "Menyimpan..." : "Simpan"}
             </button>
           </>
         }
@@ -631,8 +649,8 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
             <button type="button" onClick={() => setItemDrawerOpen(false)} className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
               Batal
             </button>
-            <button type="submit" form="item-form" className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
-              Simpan
+            <button type="submit" disabled={saving} form="item-form" className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+              {saving ? "Menyimpan..." : "Simpan"}
             </button>
           </>
         }

@@ -75,7 +75,6 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
     markAllNotificationsRead,
     toast,
     dismissToast,
-    resetDemoData,
   } = usePerforma();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -822,17 +821,6 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                   </div>
 
                   <div className="p-2 flex flex-col gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        resetDemoData();
-                        setUserMenuOpen(false);
-                      }}
-                      className="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-[13px] text-on-surface-subtle hover:bg-surface-subtle transition-colors"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      <span>Reset Data Demo</span>
-                    </button>
                     <button type="button" onClick={handleLogout} className="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-[13px] text-danger hover:bg-danger-soft transition-colors">
                       <LogOut className="w-4 h-4" />
                       <span>Keluar ke Halaman Masuk</span>

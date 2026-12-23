@@ -182,7 +182,6 @@ interface PerformaContextValue {
   toast: ToastState | null;
   showToast: (message: string, variant?: "success" | "error" | "info") => void;
   dismissToast: () => void;
-  resetDemoData: () => void;
 }
 
 const PerformaContext = createContext<PerformaContextValue | null>(null);
@@ -724,12 +723,6 @@ export function PerformaProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const resetDemoData = useCallback(() => {
-    setState(DEFAULT_STATE);
-    localStorage.removeItem(STORAGE_KEY);
-    showToast("Data demo dikembalikan ke kondisi awal.", "info");
-  }, [showToast]);
-
   const setTemplates: React.Dispatch<React.SetStateAction<KpiTemplate[]>> = useCallback((updater) => {
     setState((prev) => ({
       ...prev,
@@ -1253,7 +1246,6 @@ export function PerformaProvider({ children }: { children: React.ReactNode }) {
         toast,
         showToast,
         dismissToast,
-        resetDemoData,
       }}
     >
       {children}

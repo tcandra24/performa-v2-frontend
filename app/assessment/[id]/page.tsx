@@ -8,25 +8,48 @@ import { AppShell } from "@/components/AppShell";
 import { ApproveAssessmentDrawer, RejectAssessmentDrawer } from "@/components/ApprovalActionDrawers";
 import { AvatarCircle, StatusBadge } from "@/components/StatusBadge";
 import { usePerforma } from "@/context/PerformaContext";
-import { calculateAssessmentTotal, calculateIndicatorMetrics, formatIndoNumber, getScoreColorClass } from "@/lib/kpi-calc";
-import { downloadAssessmentPdf } from "@/lib/pdf-export";
+import { assessmentPdfUrl, useApprovalPreview, useAssessment, useAssessmentActions } from "@/hooks/use-assessments";
+import { formatIndoNumber, getScoreColorClass } from "@/lib/kpi-calc";
+import { previewIndicator, previewTotal } from "@/lib/score-preview";
 import type { Assessment, AssessmentIndicatorScore, Employee } from "@/lib/types";
 
 export default function AssessmentDetailPage() {
   const params = useParams<{ id: string }>();
-  const { assessments, getEmployee } = usePerforma();
+  const { data: assessment, isPending, error, notFound } = useAssessment(params.id);
+  const employee = assessment?.employee;
+  // mode revisi disimpan di sini agar tidak hilang saat data dimuat ulang setelah simpan
+  const [revising, setRevising] = useState(false);
 
-  const assessment = useMemo(() => assessments.find((a) => a.id === params.id), [assessments, params.id]);
-  const employee = assessment ? getEmployee(assessment.employeeId) : undefined;
+  if (isPending) {
+    return (
+      <AppShell breadcrumbs={[{ label: "Penilaian", href: "/assessment" }, { label: "Memuat..." }]}>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full">
+          <div role="status" className="h-40 rounded-xl bg-surface border border-border animate-pulse" />
+        </main>
+      </AppShell>
+    );
+  }
+
+  if (error && !notFound) {
+    return (
+      <AppShell breadcrumbs={[{ label: "Penilaian", href: "/assessment" }, { label: "Gagal memuat" }]}>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full">
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat penilaian: {error.message}
+          </div>
+        </main>
+      </AppShell>
+    );
+  }
 
   if (!assessment || !employee) {
     return (
-      <AppShell breadcrumbs={[{ label: "Penilaian", href: "/penilaian" }, { label: "Tidak ditemukan" }]}>
+      <AppShell breadcrumbs={[{ label: "Penilaian", href: "/assessment" }, { label: "Tidak ditemukan" }]}>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full">
           <div className="bg-surface border border-border rounded-xl p-6 sm:p-10 text-center flex flex-col items-center gap-3">
-            <h1 className="text-[18px] font-semibold text-on-surface">Penilaian tidak ditemukan</h1>
+            <h1 className="text-4.5 font-semibold text-on-surface">Penilaian tidak ditemukan</h1>
             <p className="text-[14px] text-on-surface-muted">Data penilaian mungkin telah dihapus atau ID tidak valid.</p>
-            <Link href="/penilaian" className="mt-2 px-4 py-2 rounded-lg bg-primary text-on-primary text-[14px] font-medium">
+            <Link href="/assessment" className="mt-2 px-4 py-2 rounded-lg bg-primary text-on-primary text-[14px] font-medium">
               Kembali ke Daftar Penilaian
             </Link>
           </div>
@@ -35,12 +58,13 @@ export default function AssessmentDetailPage() {
     );
   }
 
-  return <AssessmentDetailView key={`${assessment.id}-${assessment.status}-${assessment.updatedAt}`} assessment={assessment} employee={employee} />;
+  return <AssessmentDetailView key={`${assessment.id}-${assessment.status}-${assessment.revision}-${assessment.updatedAt}-${assessment.totalScore}`} assessment={assessment} employee={employee} revising={revising} onRevisingChange={setRevising} />;
 }
 
-function AssessmentDetailView({ assessment, employee }: { assessment: Assessment; employee: Employee }) {
+function AssessmentDetailView({ assessment, employee, revising, onRevisingChange }: { assessment: Assessment; employee: Employee; revising: boolean; onRevisingChange: (v: boolean) => void }) {
   const router = useRouter();
-  const { currentUser, saveDraftAssessment, submitAssessment, deleteDraftAssessment, approveAssessment, rejectAssessment, reviseRejectedAssessment, showToast } = usePerforma();
+  const { currentUser, showToast } = usePerforma();
+  const { saveAssessment, submitAssessment, deleteAssessment, approveAssessment, rejectAssessment } = useAssessmentActions();
 
   const [draftIndicators, setDraftIndicators] = useState<AssessmentIndicatorScore[]>(() => assessment.indicators);
   const [evaluatorNote, setEvaluatorNote] = useState(() => assessment.evaluatorNote);
@@ -48,28 +72,36 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
 
-  const isDraft = assessment.status === "draft";
+  const [savingSubmit, setSavingSubmit] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  // Backend tidak punya langkah "revisi": penilaian yang ditolak langsung bisa diedit lalu diajukan ulang.
+  const isDraft = assessment.status === "draft" || (assessment.status === "ditolak" && revising);
   const isWaiting = assessment.status === "menunggu";
   const isApproved = assessment.status === "disetujui";
-  const isRejected = assessment.status === "ditolak";
+  const isRejected = assessment.status === "ditolak" && !revising;
+
+  // jalur persetujuan: dari data server; untuk draft baru, pratinjau dari pengaturan approver
+  const previewFlowQ = useApprovalPreview(employee.companyId, employee.areaId, isDraft && assessment.approvalFlow.length === 0);
+  const flowSteps = assessment.approvalFlow.length > 0 ? assessment.approvalFlow : (previewFlowQ.data ?? []);
 
   const activeIndicators = isDraft ? draftIndicators : assessment.indicators;
   const filledCount = activeIndicators.filter((i) => i.realization !== null).length;
   const allFilled = filledCount === activeIndicators.length && activeIndicators.length > 0;
-  const liveTotalScore = isDraft ? calculateAssessmentTotal(activeIndicators) : assessment.totalScore;
+  const liveTotalScore = isDraft ? previewTotal(activeIndicators) : assessment.totalScore;
   const progressPct = Math.min(100, Math.round((liveTotalScore / 5) * 100));
 
-  const currentApproverStep = isWaiting ? assessment.approvalFlow.find((s) => s.level === assessment.currentLevel) : undefined;
-  const canCurrentUserApprove = isWaiting && currentUser && currentApproverStep?.approverId === currentUser.id;
+  // giliran & hak menyetujui diputuskan server (assessment.canApprove)
+  const canCurrentUserApprove = isWaiting && currentUser && assessment.canApprove === true;
 
   const handleRealizationChange = (indicatorId: string, val: number | "Ya" | "Tidak" | null) => {
-    setDraftIndicators((prev) => prev.map((item) => (item.indicatorId === indicatorId ? calculateIndicatorMetrics(item, val) : item)));
+    setDraftIndicators((prev) => prev.map((item) => (item.indicatorId === indicatorId ? previewIndicator(item, val) : item)));
   };
 
   const progressBarColor = isApproved ? "bg-success" : isRejected ? "bg-danger" : "bg-primary";
 
   return (
-    <AppShell breadcrumbs={[{ label: "Penilaian", href: isWaiting ? "/persetujuan" : "/penilaian" }, { label: `${employee.name} - ${assessment.periodLabel}` }]}>
+    <AppShell breadcrumbs={[{ label: "Penilaian", href: isWaiting ? "/approval" : "/assessment" }, { label: `${employee.name} - ${assessment.periodLabel}` }]}>
       <main className={`flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full ${canCurrentUserApprove ? "pb-28" : ""}`}>
         {/* Status Banner for Approved */}
         {isApproved && (
@@ -110,7 +142,7 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4 sm:gap-8 pt-3 lg:pt-0 border-t lg:border-t-0 border-border">
-            <div className="flex flex-col gap-1.5 min-w-[150px]">
+            <div className="flex flex-col gap-1.5 min-w-37.5">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-[12px] text-on-surface-muted">Total nilai</span>
                 <span className="text-[24px] sm:text-[28px] leading-8 sm:leading-9 font-bold tracking-[-0.5px] text-on-surface tabular-nums">{formatIndoNumber(liveTotalScore, 1)}</span>
@@ -128,26 +160,31 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
                 </button>
                 <button
                   type="button"
-                  onClick={() => saveDraftAssessment(assessment.id, draftIndicators, evaluatorNote)}
-                  className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors"
+                  disabled={savingDraft}
+                  onClick={async () => {
+                    setSavingDraft(true);
+                    await saveAssessment(assessment.id, draftIndicators, evaluatorNote);
+                    setSavingDraft(false);
+                  }}
+                  className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Simpan
+                  {savingDraft ? "Menyimpan..." : "Simpan"}
                 </button>
                 <div className="relative flex flex-col items-start sm:items-center">
                   <button
                     type="button"
-                    disabled={!allFilled}
+                    disabled={!allFilled || savingSubmit}
                     title={!allFilled ? "Lengkapi semua indikator" : "Ajukan untuk persetujuan"}
-                    onClick={() => submitAssessment(assessment.id, draftIndicators, evaluatorNote)}
-                    className={`px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${allFilled ? "bg-primary hover:bg-primary-hover text-on-primary" : "bg-surface-muted text-on-surface-muted cursor-not-allowed"}`}
+                    onClick={async () => {
+                      setSavingSubmit(true);
+                      const res = await submitAssessment(assessment.id, draftIndicators, evaluatorNote);
+                      if (res.ok) onRevisingChange(false);
+                      setSavingSubmit(false);
+                    }}
+                    className={`px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${allFilled ? "bg-primary hover:bg-primary-hover text-on-primary disabled:opacity-60 disabled:cursor-not-allowed" : "bg-surface-muted text-on-surface-muted cursor-not-allowed"}`}
                   >
-                    Ajukan
+                    {savingSubmit ? "Mengajukan..." : "Ajukan"}
                   </button>
-                  {!allFilled && (
-                    <div role="tooltip" className="mt-1.5 px-2.5 py-1 rounded bg-on-surface text-surface text-[12px] whitespace-nowrap shadow-md">
-                      Lengkapi semua indikator
-                    </div>
-                  )}
                 </div>
               </div>
             )}
@@ -157,12 +194,11 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
               <button
                 type="button"
                 onClick={() => {
-                  downloadAssessmentPdf(assessment, employee);
-                  showToast("Laporan PDF resmi berhasil diunduh.");
+                  window.open(assessmentPdfUrl(assessment.id), "_blank"); // PDF dibuat server
                 }}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
               >
-                <Download className="w-[18px] h-[18px]" />
+                <Download className="w-4.5 h-4.5" />
                 <span>Unduh PDF</span>
               </button>
             )}
@@ -171,10 +207,13 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
             {isRejected && (
               <button
                 type="button"
-                onClick={() => reviseRejectedAssessment(assessment.id)}
+                onClick={() => {
+                  onRevisingChange(true);
+                  showToast("Mode revisi aktif. Perbarui nilai KPI lalu ajukan ulang.", "info");
+                }}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
               >
-                <Pencil className="w-[18px] h-[18px]" />
+                <Pencil className="w-4.5 h-4.5" />
                 <span>Revisi &amp; Ajukan Ulang</span>
               </button>
             )}
@@ -199,14 +238,20 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
                           : "Penilaian telah diajukan dan bersifat baca-saja selama proses persetujuan."}
                   </p>
                 </div>
-
-                {isRejected ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-danger-soft text-on-danger-soft text-[12px] font-medium">Perlu revisi</span>
-                ) : (
-                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium tabular-nums ${isApproved || allFilled ? "bg-success-soft text-on-success-soft" : "bg-primary-soft text-on-primary-soft"}`}>
-                    {filledCount} dari {activeIndicators.length} indikator terisi
-                  </span>
-                )}
+                <div className="flex gap-2">
+                  {!allFilled && (
+                    <div role="tooltip" className="px-2.5 py-1 rounded-full bg-on-surface text-surface text-[12px] whitespace-nowrap shadow-md">
+                      Lengkapi semua indikator
+                    </div>
+                  )}
+                  {isRejected ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-danger-soft text-on-danger-soft text-[12px] font-medium">Perlu revisi</span>
+                  ) : (
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium tabular-nums ${isApproved || allFilled ? "bg-success-soft text-on-success-soft" : "bg-primary-soft text-on-primary-soft"}`}>
+                      {filledCount} dari {activeIndicators.length} indikator terisi
+                    </span>
+                  )}
+                </div>
               </header>
 
               {/* Mobile Stacked Indicator Cards (<md) */}
@@ -406,7 +451,7 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
               <details open={isRejected} className="bg-surface border border-border rounded-xl card-shadow overflow-hidden group">
                 <summary className="px-4 sm:px-6 py-4 flex items-center justify-between cursor-pointer select-none hover:bg-surface-subtle transition-colors list-none">
                   <div className="flex items-center gap-2.5">
-                    <History className="w-[18px] h-[18px] text-on-surface-muted" />
+                    <History className="w-4.5 h-4.5 text-on-surface-muted" />
                     <span className="text-[16px] font-semibold text-on-surface">Riwayat revisi</span>
                     <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium tabular-nums">{assessment.revisionHistory.length}</span>
                   </div>
@@ -457,7 +502,7 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
               <h2 className="text-[16px] font-semibold text-on-surface">{isDraft ? "Jalur Persetujuan" : "Alur Persetujuan"}</h2>
 
               <ol className="flex flex-col gap-5">
-                {assessment.approvalFlow.map((step) => {
+                {flowSteps.map((step) => {
                   if (isDraft) {
                     return (
                       <li key={step.level} className="flex items-start gap-3">
@@ -562,10 +607,10 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setConfirmDeleteOpen(false);
-                  deleteDraftAssessment(assessment.id);
-                  router.push("/penilaian");
+                  const res = await deleteAssessment(assessment.id);
+                  if (res.ok) router.push("/assessment");
                 }}
                 className="px-4 py-2 rounded-lg bg-danger hover:bg-danger/90 text-on-danger text-[14px] font-medium"
               >
@@ -582,9 +627,9 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
         employee={employee}
         open={approveOpen}
         onClose={() => setApproveOpen(false)}
-        onConfirm={(note) => {
-          approveAssessment(assessment.id, note);
-          setApproveOpen(false);
+        onConfirm={async (note) => {
+          const res = await approveAssessment(assessment.id, note);
+          if (res.ok) setApproveOpen(false);
         }}
       />
 
@@ -593,8 +638,9 @@ function AssessmentDetailView({ assessment, employee }: { assessment: Assessment
         employee={employee}
         open={rejectOpen}
         onClose={() => setRejectOpen(false)}
-        onConfirm={(reason) => {
-          rejectAssessment(assessment.id, reason);
+        onConfirm={async (reason) => {
+          const res = await rejectAssessment(assessment.id, reason);
+          if (res.ok) setRejectOpen(false);
           setRejectOpen(false);
         }}
       />

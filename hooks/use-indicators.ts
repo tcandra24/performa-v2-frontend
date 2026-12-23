@@ -22,11 +22,12 @@ const NO_UNITS: Unit[] = [];
 export type IndicatorResult = { ok: true; id: string } | { ok: false; error: string; problems?: string[] };
 
 /** Semua indikator (semua versi) dengan bentuk KpiTemplate; butir dimuat di halaman detail. */
-export function useIndicatorTemplates() {
+export function useIndicatorTemplates(options: { enabled?: boolean } = {}) {
   return useQuery<KpiTemplate[], ApiError>({
     queryKey: qk.kpi("indicators"),
     queryFn: async () => buildTemplates(await fetchAll<ApiIndicator>("/kpi/indicators")),
     staleTime: 30_000,
+    enabled: options.enabled ?? true,
   });
 }
 

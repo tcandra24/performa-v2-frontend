@@ -253,6 +253,10 @@ export interface AssessmentIndicatorScore {
   score: number | null;
   weightedValue: number | null;
   flagged?: boolean;
+  /** Aturan penghitung untuk pratinjau (identik dengan server). */
+  direction?: "higher_better" | "lower_better";
+  scoreBasis?: "achievement" | "value";
+  scoreRules?: ScoreRule[];
 }
 
 export interface Assessment {
@@ -275,6 +279,17 @@ export interface Assessment {
   indicators: AssessmentIndicatorScore[];
   approvalFlow: ApprovalStep[];
   revisionHistory: RevisionLog[];
+  /** Dari API: info karyawan (snapshot penempatan saat dinilai). */
+  employee?: Employee;
+  revision?: number;
+  isEditable?: boolean;
+  canDownloadPdf?: boolean;
+  detailsCount?: number;
+  /** Apakah pengguna saat ini boleh menyetujui/menolak sekarang (diputuskan server). */
+  canApprove?: boolean;
+  /** ID pengguna yang pernah menyetujui/menolak (semua revisi), untuk riwayat persetujuan. */
+  actedApproverIds?: string[];
+  employeeName?: string;
 }
 
 export interface AppNotification {
