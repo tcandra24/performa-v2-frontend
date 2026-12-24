@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiError } from "@/lib/api";
 import { fetchAll } from "@/lib/api/master";
-import { mapRole, mapUser, toRoleBody, toUserBody, type AccessPermission, type ApiRole, type ApiSystemUser, type AppRole, type RoleInput, type SystemUser, type UserInput } from "@/lib/api/users";
+import { mapPermission, mapRole, mapUser, toRoleBody, toUserBody, type AccessPermission, type ApiPermission, type ApiRole, type ApiSystemUser, type AppRole, type RoleInput, type SystemUser, type UserInput } from "@/lib/api/users";
 import { qk } from "@/lib/query-keys";
 
 export const useUsers = () =>
@@ -22,7 +22,7 @@ export const useRoles = () =>
 export const usePermissions = () =>
   useQuery<AccessPermission[], ApiError>({
     queryKey: qk.setting("permissions"),
-    queryFn: () => fetchAll<AccessPermission>("/setting/permissions"),
+    queryFn: async () => (await fetchAll<ApiPermission>("/setting/permissions")).map(mapPermission),
     staleTime: 60_000,
   });
 
@@ -63,6 +63,26 @@ export function useRoleActions() {
   const remove = useMutation<unknown, ApiError, string>({
     mutationFn: (id) => api(`/setting/roles/${id}`, { method: "DELETE" }),
     onSettled,
+  });
+
+  return { create, update, remove };
+}
+
+export function usePermissionActions() {
+  const qc = useQueryClient();
+  const onSuccess = () => Promise.all([qc.invalidateQueries({ queryKey: ["setting"] }), qc.invalidateQueries({ queryKey: qk.me })]);
+
+  const create = useMutation<unknown, ApiError, string>({
+    mutationFn: (name) => api("/setting/permissions", { method: "POST", body: { name } }),
+    onSuccess,
+  });
+  const update = useMutation<unknown, ApiError, { id: string; name: string }>({
+    mutationFn: ({ id, name }) => api(`/setting/permissions/${id}`, { method: "PUT", body: { name } }),
+    onSuccess,
+  });
+  const remove = useMutation<unknown, ApiError, string>({
+    mutationFn: (id) => api(`/setting/permissions/${id}`, { method: "DELETE" }),
+    onSuccess,
   });
 
   return { create, update, remove };

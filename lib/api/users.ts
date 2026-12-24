@@ -49,7 +49,23 @@ export interface RoleInput {
 export interface AccessPermission {
   id: string;
   name: string;
+  guard: string;
+  createdAt?: string;
 }
+
+export interface ApiPermission {
+  id: string;
+  name: string;
+  guard_name: string;
+  created_at?: string;
+}
+
+export const mapPermission = (p: ApiPermission): AccessPermission => ({
+  id: p.id,
+  name: p.name,
+  guard: p.guard_name,
+  createdAt: formatIsoTimestamp(p.created_at),
+});
 
 export interface UserInput {
   name: string;

@@ -1,5 +1,8 @@
 import type { AccessPermission, AppRole } from "@/lib/api/users";
 
+/** Sama dengan PROTECTED_PERMISSIONS di backend */
+export const SYSTEM_PERMISSIONS = ["role.view", "role.manage", "permission.view", "permission.manage"];
+
 /** Role bawaan dan izin yang tidak boleh dicabut darinya (sama dengan aturan backend) */
 export const PROTECTED_ROLE = "admin";
 export const isLockedPermission = (roleName: string, permName: string) => roleName === PROTECTED_ROLE && (permName === "role.view" || permName === "role.manage");

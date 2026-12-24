@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrentMonth } from "@/hooks/use-current-period";
 import React, { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download, Eye, MoreVertical, Plus, Search, Trash2 } from "lucide-react";
@@ -23,7 +24,9 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
   const { deleteAssessment } = useAssessmentActions();
 
   const [search, setSearch] = useState("");
-  const [monthFilter, setMonthFilter] = useState(MONTH_NAMES[new Date().getMonth()]);
+  const [pickedMonth, setMonthFilter] = useState<string | null>(null);
+  const currentMonth = useCurrentMonth();
+  const monthFilter = pickedMonth ?? currentMonth;
   const [yearFilter, setYearFilter] = useState(String(THIS_YEAR));
   const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [areaFilter, setAreaFilter] = useState("semua");
@@ -34,7 +37,7 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
 
   // bulan, tahun, dan status disaring di server; pencarian & area di klien
   const assessmentsQ = useAssessments({
-    month: monthFilter === "semua" ? undefined : monthNumber(monthFilter),
+    month: monthNumber(monthFilter) || undefined,
     year: yearFilter === "semua" ? undefined : Number(yearFilter),
     status: isAssessmentStatus(statusFilter) ? statusFilter : undefined,
   });
@@ -51,7 +54,7 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
         if (!matches) return false;
       }
 
-      if (monthFilter !== "semua" && a.periodMonth !== monthFilter) return false;
+      if (monthFilter && monthFilter !== "semua" && a.periodMonth !== monthFilter) return false;
       if (yearFilter !== "semua" && String(a.periodYear) !== yearFilter) return false;
       if (statusFilter !== "semua" && a.status !== statusFilter) return false;
       if (areaFilter !== "semua" && emp.areaName !== areaFilter) return false;

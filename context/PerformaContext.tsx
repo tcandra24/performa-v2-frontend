@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useAuth, useLogout } from "@/hooks/use-auth";
-import { MONTH_NAMES } from "@/lib/api/assessments";
+import { useCurrentPeriod } from "@/hooks/use-current-period";
 import { toUserAccount } from "@/lib/api/auth";
 import type { UserAccount } from "@/lib/types";
 
@@ -37,14 +37,11 @@ interface PerformaContextValue {
 
 const PerformaContext = createContext<PerformaContextValue | null>(null);
 
-/** Periode awal = bulan berjalan, mis. "Desember 2026". */
-const currentPeriodLabel = () => {
-  const now = new Date();
-  return `${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`;
-};
-
 export function PerformaProvider({ children }: { children: React.ReactNode }) {
-  const [selectedPeriod, setSelectedPeriod] = useState(currentPeriodLabel);
+  // Periode awal = bulan berjalan, sampai pengguna memilih sendiri
+  const [pickedPeriod, setSelectedPeriod] = useState<string | null>(null);
+  const currentPeriod = useCurrentPeriod();
+  const selectedPeriod = pickedPeriod ?? currentPeriod;
   const [globalSearch, setGlobalSearch] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [newAssessmentOpen, setNewAssessmentOpen] = useState(false);
