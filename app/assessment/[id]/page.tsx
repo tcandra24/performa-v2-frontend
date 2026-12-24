@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -63,7 +64,7 @@ export default function AssessmentDetailPage() {
 
 function AssessmentDetailView({ assessment, employee, revising, onRevisingChange }: { assessment: Assessment; employee: Employee; revising: boolean; onRevisingChange: (v: boolean) => void }) {
   const router = useRouter();
-  const { currentUser, showToast } = usePerforma();
+  const { currentUser, showToast, can } = usePerforma();
   const { saveAssessment, submitAssessment, deleteAssessment, approveAssessment, rejectAssessment } = useAssessmentActions();
 
   const [draftIndicators, setDraftIndicators] = useState<AssessmentIndicatorScore[]>(() => assessment.indicators);
@@ -76,7 +77,7 @@ function AssessmentDetailView({ assessment, employee, revising, onRevisingChange
   const [savingDraft, setSavingDraft] = useState(false);
 
   // Backend tidak punya langkah "revisi": penilaian yang ditolak langsung bisa diedit lalu diajukan ulang.
-  const isDraft = assessment.status === "draft" || (assessment.status === "ditolak" && revising);
+  const isDraft = can("kpi.assess") && (assessment.status === "draft" || (assessment.status === "ditolak" && revising));
   const isWaiting = assessment.status === "menunggu";
   const isApproved = assessment.status === "disetujui";
   const isRejected = assessment.status === "ditolak" && !revising;
@@ -205,17 +206,19 @@ function AssessmentDetailView({ assessment, employee, revising, onRevisingChange
 
             {/* Rejected Action: Revisi & Ajukan Ulang */}
             {isRejected && (
-              <button
-                type="button"
-                onClick={() => {
-                  onRevisingChange(true);
-                  showToast("Mode revisi aktif. Perbarui nilai KPI lalu ajukan ulang.", "info");
-                }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
-              >
-                <Pencil className="w-4.5 h-4.5" />
-                <span>Revisi &amp; Ajukan Ulang</span>
-              </button>
+              <Can permission="kpi.assess">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRevisingChange(true);
+                    showToast("Mode revisi aktif. Perbarui nilai KPI lalu ajukan ulang.", "info");
+                  }}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
+                >
+                  <Pencil className="w-4.5 h-4.5" />
+                  <span>Revisi &amp; Ajukan Ulang</span>
+                </button>
+              </Can>
             )}
           </div>
         </section>

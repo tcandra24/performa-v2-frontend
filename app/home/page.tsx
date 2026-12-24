@@ -13,15 +13,21 @@ import { NO_ASSESSMENTS, usePendingApprovals } from "@/hooks/use-assessments";
 import { departmentHooks } from "@/hooks/use-master";
 import type { SystemUser } from "@/lib/api/users";
 import { useUsers } from "@/hooks/use-users";
+import { useAppModules } from "@/hooks/use-app-modules";
 
 const NO_USERS: SystemUser[] = [];
 
 function BerandaContent() {
-  const { currentUser } = usePerforma();
+  const { currentUser, can } = usePerforma();
   const { trackModuleVisit } = useRecentModuleIds();
 
+  const modules = useAppModules();
+  const masterModule = modules.find((m) => m.id === "master");
+  const settingModule = modules.find((m) => m.id === "setting");
+  const canViewUsers = can("user.view");
+
   const { employees } = useOrgData();
-  const usersQ = useUsers();
+  const usersQ = useUsers({ enabled: canViewUsers });
 
   const getDepartments = departmentHooks.useList();
   const departments = getDepartments.data ?? [];
@@ -66,7 +72,7 @@ function BerandaContent() {
             </div>
             <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
               <span className={`text-[12px] font-medium truncate tabular-nums ${pendingApprovals.length > 0 ? "text-warning" : "text-on-surface-muted"}`}>
-                {pendingApprovals.length > 0 ? `${pendingApprovals} penilaian menunggu persetujuan Anda` : "Semua persetujuan telah ditinjau"}
+                {pendingApprovals.length > 0 ? `${pendingApprovals.length} penilaian menunggu persetujuan Anda` : "Semua persetujuan telah ditinjau"}
               </span>
               <span className="text-[12px] font-medium text-primary shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
             </div>
@@ -86,53 +92,67 @@ function BerandaContent() {
       </section>
 
       {/* Section ADMINISTRASI */}
-      <section aria-labelledby="heading-administrasi" className="flex flex-col gap-4">
-        <h2 id="heading-administrasi" className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-muted">
-          ADMINISTRASI
-        </h2>
+      {(masterModule || settingModule) && (
+        <section aria-labelledby="heading-administrasi" className="flex flex-col gap-4">
+          <h2 id="heading-administrasi" className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-muted">
+            ADMINISTRASI
+          </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
-          {/* Card 1: Master Data */}
-          <Link href="/master/employees" onClick={() => trackModuleVisit("master")} className="group min-h-50 bg-surface border border-border hover:border-sky-accent rounded-xl p-5 card-shadow flex flex-col justify-between gap-4 transition-colors">
-            <div className="flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <span className="w-11 h-11 rounded-lg bg-sky-soft text-on-sky-soft flex items-center justify-center shrink-0">
-                  <Building2 className="w-5.5 h-5.5" />
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <h3 className="text-[16px] font-semibold tracking-[-0.1px] text-on-surface">Master Data</h3>
-                <p className="text-[12px] text-on-surface-muted leading-relaxed line-clamp-2">Atur bagan struktur organisasi, data karyawan, perusahaan, area, dan jabatan.</p>
-              </div>
-            </div>
-            <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-              <span className="text-[12px] text-on-surface-muted truncate tabular-nums">
-                {employees.length} karyawan · {departments.length} departemen
-              </span>
-              <span className="text-[12px] font-medium text-on-sky-soft shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
-            </div>
-          </Link>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
+            {/* Card 1: Master Data */}
+            {masterModule && (
+              <Link
+                href={masterModule.href ?? "/home"}
+                onClick={() => trackModuleVisit("master")}
+                className="group min-h-50 bg-surface border border-border hover:border-sky-accent rounded-xl p-5 card-shadow flex flex-col justify-between gap-4 transition-colors"
+              >
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="w-11 h-11 rounded-lg bg-sky-soft text-on-sky-soft flex items-center justify-center shrink-0">
+                      <Building2 className="w-5.5 h-5.5" />
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-[16px] font-semibold tracking-[-0.1px] text-on-surface">Master Data</h3>
+                    <p className="text-[12px] text-on-surface-muted leading-relaxed line-clamp-2">Atur bagan struktur organisasi, data karyawan, perusahaan, area, dan jabatan.</p>
+                  </div>
+                </div>
+                <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
+                  <span className="text-[12px] text-on-surface-muted truncate tabular-nums">
+                    {employees.length} karyawan · {departments.length} departemen
+                  </span>
+                  <span className="text-[12px] font-medium text-on-sky-soft shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
+                </div>
+              </Link>
+            )}
 
-          {/* Card 2: Pengaturan */}
-          <Link href="/setting/users" onClick={() => trackModuleVisit("setting")} className="group min-h-50 bg-surface border border-border hover:border-slate-accent rounded-xl p-5 card-shadow flex flex-col justify-between gap-4 transition-colors">
-            <div className="flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <span className="w-11 h-11 rounded-lg bg-slate-soft text-on-slate-soft flex items-center justify-center shrink-0">
-                  <Settings className="w-5.5 h-5.5" />
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <h3 className="text-[16px] font-semibold tracking-[-0.1px] text-on-surface">Pengaturan</h3>
-                <p className="text-[12px] text-on-surface-muted leading-relaxed line-clamp-2">Kelola akun pengguna, pengelompokan role, dan matriks izin akses sistem.</p>
-              </div>
-            </div>
-            <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-              <span className="text-[12px] text-on-surface-muted truncate tabular-nums">{users.length} pengguna</span>
-              <span className="text-[12px] font-medium text-on-slate-soft shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
-            </div>
-          </Link>
-        </div>
-      </section>
+            {/* Card 2: Pengaturan */}
+            {settingModule && (
+              <Link
+                href={settingModule.href ?? "/home"}
+                onClick={() => trackModuleVisit("setting")}
+                className="group min-h-50 bg-surface border border-border hover:border-slate-accent rounded-xl p-5 card-shadow flex flex-col justify-between gap-4 transition-colors"
+              >
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="w-11 h-11 rounded-lg bg-slate-soft text-on-slate-soft flex items-center justify-center shrink-0">
+                      <Settings className="w-5.5 h-5.5" />
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-[16px] font-semibold tracking-[-0.1px] text-on-surface">Pengaturan</h3>
+                    <p className="text-[12px] text-on-surface-muted leading-relaxed line-clamp-2">Kelola akun pengguna, pengelompokan role, dan matriks izin akses sistem.</p>
+                  </div>
+                </div>
+                <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
+                  <span className="text-[12px] text-on-surface-muted truncate tabular-nums">{canViewUsers ? `${users.length} pengguna` : "Kelola akses"}</span>
+                  <span className="text-[12px] font-medium text-on-slate-soft shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
+                </div>
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

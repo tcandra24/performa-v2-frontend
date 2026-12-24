@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, Info, MoreVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -163,14 +164,16 @@ export default function IzinAksesPage() {
             <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-tight text-on-surface leading-8">Izin Akses</h1>
             <p className="text-[14px] text-on-surface-muted leading-5">Daftar izin yang dapat diberikan lewat role</p>
           </div>
-          <button
-            type="button"
-            onClick={() => openDrawer(null)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
-          >
-            <Plus className="w-4.5 h-4.5" />
-            <span>Izin Baru</span>
-          </button>
+          <Can permission="permission.manage">
+            <button
+              type="button"
+              onClick={() => openDrawer(null)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
+            >
+              <Plus className="w-4.5 h-4.5" />
+              <span>Izin Baru</span>
+            </button>
+          </Can>
         </header>
 
         {loadError && (
@@ -269,18 +272,20 @@ export default function IzinAksesPage() {
                         </td>
                         <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{perm.createdAt || "—"}</td>
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              setMenuAnchor(e.currentTarget);
-                              setOpenMenuId(openMenuId === perm.id ? null : perm.id);
-                            }}
-                            aria-label={`Menu aksi ${perm.name}`}
-                            aria-expanded={openMenuId === perm.id}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-muted transition-colors"
-                          >
-                            <MoreVertical className="w-4.5 h-4.5" />
-                          </button>
+                          <Can permission="permission.manage">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                setMenuAnchor(e.currentTarget);
+                                setOpenMenuId(openMenuId === perm.id ? null : perm.id);
+                              }}
+                              aria-label={`Menu aksi ${perm.name}`}
+                              aria-expanded={openMenuId === perm.id}
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-muted transition-colors"
+                            >
+                              <MoreVertical className="w-4.5 h-4.5" />
+                            </button>
+                          </Can>
                           {openMenuId === perm.id && (
                             <FloatingMenu anchor={menuAnchor} onClose={() => setOpenMenuId(null)}>
                               <button type="button" role="menuitem" onClick={() => openDrawer(perm)} className={`${MENU_ITEM} text-on-surface hover:bg-surface-subtle`}>
@@ -332,12 +337,16 @@ export default function IzinAksesPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <button type="button" onClick={() => openDrawer(perm)} aria-label={`Ubah ${perm.name}`} className={`${ICON_BUTTON} text-on-surface-subtle hover:text-primary hover:border-primary/40`}>
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button type="button" disabled={isSystem(perm.name)} onClick={() => setDeletingPerm(perm)} aria-label={`Hapus ${perm.name}`} className={`${ICON_BUTTON} text-danger hover:bg-danger-soft/50 hover:border-danger/40`}>
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <Can permission="permission.manage">
+                          <button type="button" onClick={() => openDrawer(perm)} aria-label={`Ubah ${perm.name}`} className={`${ICON_BUTTON} text-on-surface-subtle hover:text-primary hover:border-primary/40`}>
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </Can>
+                        <Can permission="permission.manage">
+                          <button type="button" disabled={isSystem(perm.name)} onClick={() => setDeletingPerm(perm)} aria-label={`Hapus ${perm.name}`} className={`${ICON_BUTTON} text-danger hover:bg-danger-soft/50 hover:border-danger/40`}>
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </Can>
                       </div>
                     </div>
                     <div className="flex flex-col gap-1">
@@ -463,7 +472,7 @@ export default function IzinAksesPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-              className="relative z-10 w-full max-w-110 bg-surface border border-border rounded-xl shadow-2xl p-6 flex flex-col gap-5"
+              className="relative z-10 w-full max-w-[440px] bg-surface border border-border rounded-xl shadow-2xl p-6 flex flex-col gap-5"
             >
               <div className="flex items-start gap-4">
                 <span className="w-10 h-10 rounded-full bg-danger-soft text-danger flex items-center justify-center shrink-0">

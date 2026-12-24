@@ -1,10 +1,11 @@
 "use client";
 
+import { useAppModules } from "@/hooks/use-app-modules";
 import React, { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, Home, LayoutGrid, Search } from "lucide-react";
-import { APP_MODULES, DEFAULT_RECENT_MODULE_IDS, type AppModuleDefinition, type ModuleId, RECENT_MODULES_STORAGE_KEY, readRecentModuleIds, recordRecentModuleId } from "@/lib/modules";
+import { DEFAULT_RECENT_MODULE_IDS, type AppModuleDefinition, type ModuleId, RECENT_MODULES_STORAGE_KEY, readRecentModuleIds, recordRecentModuleId } from "@/lib/modules";
 
 const recentListeners = new Set<() => void>();
 let cachedRecentKey = "";
@@ -76,12 +77,13 @@ interface SwitcherListBodyProps {
 }
 
 function SwitcherListBody({ activeModuleId, query, onQueryChange, onSelect, onHomeClick, compact = false, includeAllOnSearch = true }: SwitcherListBodyProps) {
+  const modules = useAppModules();
   const baseModules = useMemo(() => {
     if (includeAllOnSearch && query.trim().length > 0) {
-      return APP_MODULES;
+      return modules;
     }
-    return APP_MODULES.filter((m) => m.showInSwitcher);
-  }, [query, includeAllOnSearch]);
+    return modules.filter((m) => m.showInSwitcher);
+  }, [modules, query, includeAllOnSearch]);
 
   const filtered = useMemo(() => filterModules(baseModules, query), [baseModules, query]);
   const mainMods = filtered.filter((m) => m.group === "modul");
@@ -273,12 +275,13 @@ interface TopBarModuleLauncherProps {
 export function TopBarModuleLauncher({ open, onToggle, onClose, activeModuleId, containerRef }: TopBarModuleLauncherProps) {
   const [query, setQuery] = useState("");
   const { recentIds, trackModuleVisit } = useRecentModuleIds();
+  const modules = useAppModules();
 
   const recentModules = useMemo(() => {
-    return recentIds.map((id) => APP_MODULES.find((m) => m.id === id)).filter((m): m is AppModuleDefinition => Boolean(m && !m.disabled && m.href));
-  }, [recentIds]);
+    return recentIds.map((id) => modules.find((m) => m.id === id)).filter((m): m is AppModuleDefinition => Boolean(m && !m.disabled && m.href));
+  }, [modules, recentIds]);
 
-  const filtered = useMemo(() => filterModules(APP_MODULES, query), [query]);
+  const filtered = useMemo(() => filterModules(modules, query), [modules, query]);
   const mainMods = filtered.filter((m) => m.group === "modul");
   const adminMods = filtered.filter((m) => m.group === "administrasi");
   const showRecent = query.trim().length === 0 && recentModules.length > 0;

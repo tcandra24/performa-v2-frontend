@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, Check, ChevronDown, Eye, EyeOff, MoreVertical, Pencil, Plus, Search, Trash2, X } from "lucide-react";
@@ -353,14 +354,16 @@ export default function PenggunaPage() {
             <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-tight text-on-surface leading-8">Pengguna</h1>
             <p className="text-[14px] text-on-surface-muted leading-5">Akun yang dapat masuk ke Performa</p>
           </div>
-          <button
-            type="button"
-            onClick={openCreateDrawer}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
-          >
-            <Plus className="w-4.5 h-4.5" />
-            <span>Pengguna Baru</span>
-          </button>
+          <Can permission="user.manage">
+            <button
+              type="button"
+              onClick={openCreateDrawer}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
+            >
+              <Plus className="w-4.5 h-4.5" />
+              <span>Pengguna Baru</span>
+            </button>
+          </Can>
         </header>
 
         {loadError && (
@@ -496,26 +499,28 @@ export default function PenggunaPage() {
                         </td>
                         <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{user.createdAt || "—"}</td>
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              setMenuAnchor(e.currentTarget);
-                              setOpenMenuId(isMenuOpen ? null : user.id);
-                            }}
-                            aria-label={`Menu aksi ${user.name}`}
-                            aria-expanded={isMenuOpen}
-                            className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
-                              isDeletingRow
-                                ? "text-danger hover:bg-danger-soft/60"
-                                : isEditingRow
-                                  ? "text-primary bg-primary-soft/60"
-                                  : isMenuOpen
-                                    ? "bg-surface-muted text-on-surface"
-                                    : "text-on-surface-muted hover:text-on-surface hover:bg-surface-muted"
-                            }`}
-                          >
-                            <MoreVertical className="w-4.5 h-4.5" />
-                          </button>
+                          <Can permission="user.manage">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                setMenuAnchor(e.currentTarget);
+                                setOpenMenuId(isMenuOpen ? null : user.id);
+                              }}
+                              aria-label={`Menu aksi ${user.name}`}
+                              aria-expanded={isMenuOpen}
+                              className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
+                                isDeletingRow
+                                  ? "text-danger hover:bg-danger-soft/60"
+                                  : isEditingRow
+                                    ? "text-primary bg-primary-soft/60"
+                                    : isMenuOpen
+                                      ? "bg-surface-muted text-on-surface"
+                                      : "text-on-surface-muted hover:text-on-surface hover:bg-surface-muted"
+                              }`}
+                            >
+                              <MoreVertical className="w-4.5 h-4.5" />
+                            </button>
+                          </Can>
 
                           {isMenuOpen && (
                             <FloatingMenu anchor={menuAnchor} onClose={() => setOpenMenuId(null)}>
@@ -587,25 +592,29 @@ export default function PenggunaPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => openEditDrawer(user)}
-                          aria-label={`Ubah ${user.name}`}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-on-surface-subtle hover:text-primary"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isSelf}
-                          aria-disabled={isSelf}
-                          title={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
-                          aria-label={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
-                          onClick={() => setDeletingUser(user)}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-danger hover:bg-danger-soft/50 disabled:text-on-surface-muted disabled:opacity-45 disabled:cursor-not-allowed"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <Can permission="user.manage">
+                          <button
+                            type="button"
+                            onClick={() => openEditDrawer(user)}
+                            aria-label={`Ubah ${user.name}`}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-on-surface-subtle hover:text-primary"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </Can>
+                        <Can permission="user.manage">
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            aria-disabled={isSelf}
+                            title={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
+                            aria-label={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
+                            onClick={() => setDeletingUser(user)}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-danger hover:bg-danger-soft/50 disabled:text-on-surface-muted disabled:opacity-45 disabled:cursor-not-allowed"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </Can>
                       </div>
                     </div>
 

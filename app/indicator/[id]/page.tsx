@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -261,53 +262,61 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={openEditHeader}
-              className={`px-3.5 py-2 rounded-lg text-[14px] font-medium transition-colors ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle"}`}
-            >
-              Ubah
-            </button>
+            <Can permission="kpi.manage">
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={openEditHeader}
+                className={`px-3.5 py-2 rounded-lg text-[14px] font-medium transition-colors ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle"}`}
+              >
+                Ubah
+              </button>
+            </Can>
 
-            <button
-              type="button"
-              onClick={handleCreateNewVersion}
-              className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${
-                isLocked ? "bg-primary hover:bg-primary-hover text-on-primary" : "bg-surface border border-border hover:bg-surface-subtle text-on-surface"
-              }`}
-            >
-              Buat Versi Baru
-            </button>
+            <Can permission="kpi.manage">
+              <button
+                type="button"
+                onClick={handleCreateNewVersion}
+                className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${
+                  isLocked ? "bg-primary hover:bg-primary-hover text-on-primary" : "bg-surface border border-border hover:bg-surface-subtle text-on-surface"
+                }`}
+              >
+                Buat Versi Baru
+              </button>
+            </Can>
 
             {!isLocked &&
               (isActive ? (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setSaving(true);
-                    await deactivateIndicator(template.id);
-                    setSaving(false);
-                  }}
-                  disabled={saving}
-                  className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {saving ? "Menonaktifkan..." : "Nonaktifkan"}
-                </button>
+                <Can permission="kpi.manage">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setSaving(true);
+                      await deactivateIndicator(template.id);
+                      setSaving(false);
+                    }}
+                    disabled={saving}
+                    className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {saving ? "Menonaktifkan..." : "Nonaktifkan"}
+                  </button>
+                </Can>
               ) : (
-                <button
-                  type="button"
-                  disabled={!readiness.ready || saving}
-                  title={readiness.ready ? "Aktifkan indikator KPI" : "Lengkapi seluruh poin pada kartu Kesiapan untuk mengaktifkan"}
-                  onClick={async () => {
-                    setSaving(true);
-                    await activateIndicator(template.id);
-                    setSaving(false);
-                  }}
-                  className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${readiness.ready ? "bg-primary hover:bg-primary-hover text-on-primary disabled:opacity-60 disabled:cursor-not-allowed" : "bg-primary/40 text-on-primary cursor-not-allowed"}`}
-                >
-                  {saving ? "Mengaktifkan..." : "Aktifkan"}
-                </button>
+                <Can permission="kpi.manage">
+                  <button
+                    type="button"
+                    disabled={!readiness.ready || saving}
+                    title={readiness.ready ? "Aktifkan indikator KPI" : "Lengkapi seluruh poin pada kartu Kesiapan untuk mengaktifkan"}
+                    onClick={async () => {
+                      setSaving(true);
+                      await activateIndicator(template.id);
+                      setSaving(false);
+                    }}
+                    className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[14px] font-medium transition-colors ${readiness.ready ? "bg-primary hover:bg-primary-hover text-on-primary disabled:opacity-60 disabled:cursor-not-allowed" : "bg-primary/40 text-on-primary cursor-not-allowed"}`}
+                  >
+                    {saving ? "Mengaktifkan..." : "Aktifkan"}
+                  </button>
+                </Can>
               ))}
           </div>
         </header>
@@ -327,17 +336,19 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
                   Total bobot {readiness.totalWeight} / 100
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={isLocked}
-                onClick={openAddItem}
-                className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-[14px] font-medium transition-colors ${
-                  isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-primary hover:bg-primary-hover text-on-primary"
-                }`}
-              >
-                <Plus className="w-4.5 h-4.5" />
-                <span>Tambah Butir</span>
-              </button>
+              <Can permission="kpi.manage">
+                <button
+                  type="button"
+                  disabled={isLocked}
+                  onClick={openAddItem}
+                  className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-[14px] font-medium transition-colors ${
+                    isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-primary hover:bg-primary-hover text-on-primary"
+                  }`}
+                >
+                  <Plus className="w-4.5 h-4.5" />
+                  <span>Tambah Butir</span>
+                </button>
+              </Can>
             </header>
 
             {/* Mobile Card List */}
@@ -394,30 +405,36 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
                       </div>
 
                       <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
-                        <button
-                          type="button"
-                          disabled={isLocked}
-                          onClick={() => setScoreRuleItemId(item.id)}
-                          className={`px-3 py-1.5 rounded-lg border border-border text-[12px] font-medium ${isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-surface hover:bg-surface-subtle text-primary"}`}
-                        >
-                          Aturan skor
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isLocked}
-                          onClick={() => openEditItem(item)}
-                          className={`px-3 py-1.5 rounded-lg border border-border text-[12px] font-medium ${isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-surface hover:bg-surface-subtle text-on-surface"}`}
-                        >
-                          Ubah
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isLocked}
-                          onClick={() => handleDeleteItem(item.id)}
-                          className={`px-3 py-1.5 rounded-lg border border-border text-[12px] font-medium ${isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-surface hover:bg-danger-soft text-danger"}`}
-                        >
-                          Hapus
-                        </button>
+                        <Can permission="kpi.manage">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => setScoreRuleItemId(item.id)}
+                            className={`px-3 py-1.5 rounded-lg border border-border text-[12px] font-medium ${isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-surface hover:bg-surface-subtle text-primary"}`}
+                          >
+                            Aturan skor
+                          </button>
+                        </Can>
+                        <Can permission="kpi.manage">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => openEditItem(item)}
+                            className={`px-3 py-1.5 rounded-lg border border-border text-[12px] font-medium ${isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-surface hover:bg-surface-subtle text-on-surface"}`}
+                          >
+                            Ubah
+                          </button>
+                        </Can>
+                        <Can permission="kpi.manage">
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            onClick={() => handleDeleteItem(item.id)}
+                            className={`px-3 py-1.5 rounded-lg border border-border text-[12px] font-medium ${isLocked ? "bg-surface-muted text-on-surface-muted cursor-not-allowed" : "bg-surface hover:bg-danger-soft text-danger"}`}
+                          >
+                            Hapus
+                          </button>
+                        </Can>
                       </div>
                     </article>
                   );
@@ -499,25 +516,31 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
                             )}
                           </td>
                           <td className="px-3 py-3.5 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              disabled={isLocked}
-                              onClick={() => setScoreRuleItemId(item.id)}
-                              className={`text-[12px] font-medium mr-2.5 ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-primary hover:text-primary-hover"}`}
-                            >
-                              Aturan skor
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isLocked}
-                              onClick={() => openEditItem(item)}
-                              className={`text-[12px] font-medium mr-2.5 ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-on-surface-subtle hover:text-on-surface"}`}
-                            >
-                              Ubah
-                            </button>
-                            <button type="button" disabled={isLocked} onClick={() => handleDeleteItem(item.id)} className={`text-[12px] font-medium ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-danger hover:underline"}`}>
-                              Hapus
-                            </button>
+                            <Can permission="kpi.manage">
+                              <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => setScoreRuleItemId(item.id)}
+                                className={`text-[12px] font-medium mr-2.5 ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-primary hover:text-primary-hover"}`}
+                              >
+                                Aturan skor
+                              </button>
+                            </Can>
+                            <Can permission="kpi.manage">
+                              <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => openEditItem(item)}
+                                className={`text-[12px] font-medium mr-2.5 ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-on-surface-subtle hover:text-on-surface"}`}
+                              >
+                                Ubah
+                              </button>
+                            </Can>
+                            <Can permission="kpi.manage">
+                              <button type="button" disabled={isLocked} onClick={() => handleDeleteItem(item.id)} className={`text-[12px] font-medium ${isLocked ? "text-on-surface-muted cursor-not-allowed" : "text-danger hover:underline"}`}>
+                                Hapus
+                              </button>
+                            </Can>
                           </td>
                         </tr>
                       );

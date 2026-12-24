@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Plus, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -223,10 +224,16 @@ export function MasterDataCrud<T extends MasterEntityBase>({
             <h1 className="text-[22px] sm:text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">{entityTitle}</h1>
             <p className="text-[14px] leading-5 text-on-surface-muted">{subtitle}</p>
           </div>
-          <button type="button" onClick={openCreateDrawer} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
-            <Plus className="w-4.5 h-4.5" aria-hidden="true" />
-            <span>{ctaLabel}</span>
-          </button>
+          <Can permission="master.manage">
+            <button
+              type="button"
+              onClick={openCreateDrawer}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
+            >
+              <Plus className="w-4.5 h-4.5" aria-hidden="true" />
+              <span>{ctaLabel}</span>
+            </button>
+          </Can>
         </header>
 
         {loadError && (
@@ -315,16 +322,20 @@ export function MasterDataCrud<T extends MasterEntityBase>({
                       </div>
 
                       <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                        <button
-                          type="button"
-                          onClick={() => openEditDrawer(item)}
-                          className={`px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-[12px] font-medium ${isEditingRow ? "text-primary" : "text-on-surface"}`}
-                        >
-                          Ubah
-                        </button>
-                        <button type="button" onClick={() => setPendingDeleteItem(item)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
-                          Hapus
-                        </button>
+                        <Can permission="master.manage">
+                          <button
+                            type="button"
+                            onClick={() => openEditDrawer(item)}
+                            className={`px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-[12px] font-medium ${isEditingRow ? "text-primary" : "text-on-surface"}`}
+                          >
+                            Ubah
+                          </button>
+                        </Can>
+                        <Can permission="master.manage">
+                          <button type="button" onClick={() => setPendingDeleteItem(item)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
+                            Hapus
+                          </button>
+                        </Can>
                       </div>
                     </article>
                   );
@@ -373,12 +384,16 @@ export function MasterDataCrud<T extends MasterEntityBase>({
                           <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{item.createdAt || "10 Jan 2025"}</td>
                           <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{item.updatedAt || "12 Mar 2026"}</td>
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                            <button type="button" onClick={() => openEditDrawer(item)} className={`text-[12px] font-medium mr-3 transition-colors ${isEditingRow ? "text-primary" : "text-on-surface-subtle hover:text-on-surface"}`}>
-                              Ubah
-                            </button>
-                            <button type="button" onClick={() => setPendingDeleteItem(item)} className="text-danger hover:underline text-[12px] font-medium transition-colors">
-                              Hapus
-                            </button>
+                            <Can permission="master.manage">
+                              <button type="button" onClick={() => openEditDrawer(item)} className={`text-[12px] font-medium mr-3 transition-colors ${isEditingRow ? "text-primary" : "text-on-surface-subtle hover:text-on-surface"}`}>
+                                Ubah
+                              </button>
+                            </Can>
+                            <Can permission="master.manage">
+                              <button type="button" onClick={() => setPendingDeleteItem(item)} className="text-danger hover:underline text-[12px] font-medium transition-colors">
+                                Hapus
+                              </button>
+                            </Can>
                           </td>
                         </tr>
                       );

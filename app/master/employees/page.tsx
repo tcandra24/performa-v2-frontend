@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
@@ -342,14 +343,16 @@ export default function MasterKaryawanPage() {
             <h1 className="text-[22px] sm:text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">Karyawan</h1>
             <p className="text-[14px] text-on-surface-muted">Data karyawan dan penempatannya</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setNewDrawerOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
-          >
-            <Plus className="w-4.5 h-4.5" aria-hidden="true" />
-            <span>Karyawan Baru</span>
-          </button>
+          <Can permission="master.manage">
+            <button
+              type="button"
+              onClick={() => setNewDrawerOpen(true)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
+            >
+              <Plus className="w-4.5 h-4.5" aria-hidden="true" />
+              <span>Karyawan Baru</span>
+            </button>
+          </Can>
         </header>
 
         {/* Filter Bar */}
@@ -510,12 +513,16 @@ export default function MasterKaryawanPage() {
                       <Link href={`/master/employees/${emp.id}`} className="flex-1 text-center px-3 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-primary text-[12px] font-medium">
                         Lihat penempatan
                       </Link>
-                      <button type="button" onClick={() => setEditingEmployee(emp)} className="px-3 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium">
-                        Ubah
-                      </button>
-                      <button type="button" onClick={() => deleteEmployee(emp.id)} className="px-3 py-1.5 rounded border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
-                        Hapus
-                      </button>
+                      <Can permission="master.manage">
+                        <button type="button" onClick={() => setEditingEmployee(emp)} className="px-3 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium">
+                          Ubah
+                        </button>
+                      </Can>
+                      <Can permission="master.manage">
+                        <button type="button" onClick={() => deleteEmployee(emp.id)} className="px-3 py-1.5 rounded border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
+                          Hapus
+                        </button>
+                      </Can>
                     </div>
                   </article>
                 );
@@ -586,12 +593,16 @@ export default function MasterKaryawanPage() {
                           <Link href={`/master/employees/${emp.id}`} className="text-primary hover:text-primary-hover text-[12px] font-medium mr-3">
                             Lihat penempatan
                           </Link>
-                          <button type="button" onClick={() => setEditingEmployee(emp)} className="text-on-surface-subtle hover:text-on-surface text-[12px] font-medium mr-3">
-                            Ubah
-                          </button>
-                          <button type="button" onClick={() => deleteEmployee(emp.id)} className="text-danger hover:underline text-[12px] font-medium">
-                            Hapus
-                          </button>
+                          <Can permission="master.manage">
+                            <button type="button" onClick={() => setEditingEmployee(emp)} className="text-on-surface-subtle hover:text-on-surface text-[12px] font-medium mr-3">
+                              Ubah
+                            </button>
+                          </Can>
+                          <Can permission="master.manage">
+                            <button type="button" onClick={() => deleteEmployee(emp.id)} className="text-danger hover:underline text-[12px] font-medium">
+                              Hapus
+                            </button>
+                          </Can>
                         </td>
                       </tr>
                     );

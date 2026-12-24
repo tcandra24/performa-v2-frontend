@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -412,13 +413,17 @@ function DetailKaryawanInner() {
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full md:w-auto">
-            <button type="button" onClick={() => setEditDrawerOpen(true)} className="px-4 py-2 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
-              Ubah
-            </button>
-            <button type="button" onClick={() => setNewPlacementOpen(true)} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
-              <Plus className="w-4.5 h-4.5" aria-hidden="true" />
-              <span>Penempatan Baru</span>
-            </button>
+            <Can permission="master.manage">
+              <button type="button" onClick={() => setEditDrawerOpen(true)} className="px-4 py-2 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
+                Ubah
+              </button>
+            </Can>
+            <Can permission="org.manage">
+              <button type="button" onClick={() => setNewPlacementOpen(true)} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
+                <Plus className="w-4.5 h-4.5" aria-hidden="true" />
+                <span>Penempatan Baru</span>
+              </button>
+            </Can>
           </div>
         </header>
 
@@ -487,12 +492,16 @@ function DetailKaryawanInner() {
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <button type="button" onClick={() => setEditingDatesPlacement(plc)} className="text-[12px] font-medium text-primary hover:text-primary-hover">
-                        Ubah tanggal
-                      </button>
-                      <button type="button" onClick={() => deletePlacement(plc.id)} className="text-[12px] font-medium text-danger hover:underline">
-                        Hapus
-                      </button>
+                      <Can permission="org.manage">
+                        <button type="button" onClick={() => setEditingDatesPlacement(plc)} className="text-[12px] font-medium text-primary hover:text-primary-hover">
+                          Ubah tanggal
+                        </button>
+                      </Can>
+                      <Can permission="org.manage">
+                        <button type="button" onClick={() => deletePlacement(plc.id)} className="text-[12px] font-medium text-danger hover:underline">
+                          Hapus
+                        </button>
+                      </Can>
                     </div>
                   </article>
                 );

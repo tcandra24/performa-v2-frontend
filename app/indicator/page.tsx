@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -137,10 +138,16 @@ export default function IndikatorPage() {
             <h1 className="text-[22px] sm:text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">Indikator KPI</h1>
             <p className="text-[14px] text-on-surface-muted">Kumpulan butir penilaian per jabatan</p>
           </div>
-          <button type="button" onClick={handleOpenCreate} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors">
-            <Plus className="w-4.5 h-4.5" />
-            <span>Indikator Baru</span>
-          </button>
+          <Can permission="kpi.manage">
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
+            >
+              <Plus className="w-4.5 h-4.5" />
+              <span>Indikator Baru</span>
+            </button>
+          </Can>
         </header>
 
         {/* Filter Bar */}
@@ -290,43 +297,49 @@ export default function IndikatorPage() {
                         <Eye className="w-3.5 h-3.5 text-on-surface-muted" />
                         <span>Detail</span>
                       </Link>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const res = await createNewVersion(tpl.id);
-                          if (res.ok) router.push(`/indicator/${res.id}`);
-                        }}
-                        className="flex-1 min-w-25 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
-                      >
-                        <CopyPlus className="w-3.5 h-3.5 text-on-surface-muted" />
-                        <span>Versi Baru</span>
-                      </button>
-                      {!isLocked && (
+                      <Can permission="kpi.manage">
                         <button
                           type="button"
                           onClick={async () => {
-                            if (isActive) {
-                              await deactivateIndicator(tpl.id);
-                              return;
-                            }
-                            const res = await activateIndicator(tpl.id);
-                            if (!res.ok) router.push(`/indicator/${tpl.id}`); // alasan sudah tampil di toast
+                            const res = await createNewVersion(tpl.id);
+                            if (res.ok) router.push(`/indicator/${res.id}`);
                           }}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
+                          className="flex-1 min-w-25 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
                         >
-                          <Power className="w-3.5 h-3.5 text-on-surface-muted" />
-                          <span>{isActive ? "Nonaktifkan" : "Aktifkan"}</span>
+                          <CopyPlus className="w-3.5 h-3.5 text-on-surface-muted" />
+                          <span>Versi Baru</span>
                         </button>
+                      </Can>
+                      {!isLocked && (
+                        <Can permission="kpi.manage">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (isActive) {
+                                await deactivateIndicator(tpl.id);
+                                return;
+                              }
+                              const res = await activateIndicator(tpl.id);
+                              if (!res.ok) router.push(`/indicator/${tpl.id}`); // alasan sudah tampil di toast
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[12px] font-medium text-on-surface"
+                          >
+                            <Power className="w-3.5 h-3.5 text-on-surface-muted" />
+                            <span>{isActive ? "Nonaktifkan" : "Aktifkan"}</span>
+                          </button>
+                        </Can>
                       )}
                       {!isLocked && (
-                        <button
-                          type="button"
-                          onClick={() => deleteIndicator(tpl.id)}
-                          aria-label={`Hapus ${tpl.name}`}
-                          className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg bg-surface border border-border hover:bg-danger-soft text-[12px] font-medium text-danger"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <Can permission="kpi.manage">
+                          <button
+                            type="button"
+                            onClick={() => deleteIndicator(tpl.id)}
+                            aria-label={`Hapus ${tpl.name}`}
+                            className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg bg-surface border border-border hover:bg-danger-soft text-[12px] font-medium text-danger"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </Can>
                       )}
                     </div>
                   </article>
@@ -456,48 +469,54 @@ export default function IndikatorPage() {
                                 <Eye className="w-4 h-4 text-on-surface-muted" />
                                 <span>Lihat Detail</span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  setOpenMenuId(null);
-                                  const res = await createNewVersion(tpl.id);
-                                  if (res.ok) router.push(`/indicator/${res.id}`);
-                                }}
-                                className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
-                              >
-                                <CopyPlus className="w-4 h-4 text-on-surface-muted" />
-                                <span>Buat Versi Baru</span>
-                              </button>
-                              {!isLocked && (
+                              <Can permission="kpi.manage">
                                 <button
                                   type="button"
                                   onClick={async () => {
                                     setOpenMenuId(null);
-                                    if (isActive) {
-                                      await deactivateIndicator(tpl.id);
-                                      return;
-                                    }
-                                    const res = await activateIndicator(tpl.id);
-                                    if (!res.ok) router.push(`/indicator/${tpl.id}`); // alasan sudah tampil di toast
+                                    const res = await createNewVersion(tpl.id);
+                                    if (res.ok) router.push(`/indicator/${res.id}`);
                                   }}
                                   className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
                                 >
-                                  <Power className="w-4 h-4 text-on-surface-muted" />
-                                  <span>{isActive ? "Nonaktifkan" : "Aktifkan"}</span>
+                                  <CopyPlus className="w-4 h-4 text-on-surface-muted" />
+                                  <span>Buat Versi Baru</span>
                                 </button>
+                              </Can>
+                              {!isLocked && (
+                                <Can permission="kpi.manage">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      setOpenMenuId(null);
+                                      if (isActive) {
+                                        await deactivateIndicator(tpl.id);
+                                        return;
+                                      }
+                                      const res = await activateIndicator(tpl.id);
+                                      if (!res.ok) router.push(`/indicator/${tpl.id}`); // alasan sudah tampil di toast
+                                    }}
+                                    className="w-full px-3.5 py-2 text-[13px] text-on-surface hover:bg-surface-subtle flex items-center gap-2"
+                                  >
+                                    <Power className="w-4 h-4 text-on-surface-muted" />
+                                    <span>{isActive ? "Nonaktifkan" : "Aktifkan"}</span>
+                                  </button>
+                                </Can>
                               )}
                               {!isLocked && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuId(null);
-                                    deleteIndicator(tpl.id);
-                                  }}
-                                  className="w-full px-3.5 py-2 text-[13px] text-danger hover:bg-danger-soft flex items-center gap-2"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                  <span>Hapus</span>
-                                </button>
+                                <Can permission="kpi.manage">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      deleteIndicator(tpl.id);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-[13px] text-danger hover:bg-danger-soft flex items-center gap-2"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                    <span>Hapus</span>
+                                  </button>
+                                </Can>
                               )}
                             </FloatingMenu>
                           )}

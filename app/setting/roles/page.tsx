@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -173,14 +174,16 @@ export default function RolePage() {
               <Grid3X3 className="w-4.5 h-4.5 text-on-surface-subtle" />
               <span>Matriks Hak Akses</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => openDrawer(null)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
-            >
-              <Plus className="w-4.5 h-4.5" />
-              <span>Role Baru</span>
-            </button>
+            <Can permission="role.manage">
+              <button
+                type="button"
+                onClick={() => openDrawer(null)}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
+              >
+                <Plus className="w-4.5 h-4.5" />
+                <span>Role Baru</span>
+              </button>
+            </Can>
           </div>
         </header>
 
@@ -249,18 +252,20 @@ export default function RolePage() {
                       </td>
                       <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{role.createdAt || "—"}</td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            setMenuAnchor(e.currentTarget);
-                            setOpenMenuId(openMenuId === role.id ? null : role.id);
-                          }}
-                          aria-label={`Menu aksi ${role.name}`}
-                          aria-expanded={openMenuId === role.id}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-muted transition-colors"
-                        >
-                          <MoreVertical className="w-4.5 h-4.5" />
-                        </button>
+                        <Can permission="role.manage">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              setMenuAnchor(e.currentTarget);
+                              setOpenMenuId(openMenuId === role.id ? null : role.id);
+                            }}
+                            aria-label={`Menu aksi ${role.name}`}
+                            aria-expanded={openMenuId === role.id}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-muted transition-colors"
+                          >
+                            <MoreVertical className="w-4.5 h-4.5" />
+                          </button>
+                        </Can>
                         {openMenuId === role.id && (
                           <FloatingMenu anchor={menuAnchor} onClose={() => setOpenMenuId(null)}>
                             <button type="button" role="menuitem" onClick={() => openDrawer(role)} className={`${MENU_ITEM} text-on-surface hover:bg-surface-subtle`}>
@@ -305,12 +310,16 @@ export default function RolePage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <button type="button" onClick={() => openDrawer(role)} aria-label={`Ubah ${role.name}`} className={`${ICON_BUTTON} text-on-surface-subtle hover:text-primary`}>
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button type="button" disabled={role.name === PROTECTED_ROLE} onClick={() => setDeletingRole(role)} aria-label={`Hapus ${role.name}`} className={`${ICON_BUTTON} text-danger hover:bg-danger-soft/50`}>
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <Can permission="role.manage">
+                        <button type="button" onClick={() => openDrawer(role)} aria-label={`Ubah ${role.name}`} className={`${ICON_BUTTON} text-on-surface-subtle hover:text-primary`}>
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      </Can>
+                      <Can permission="role.manage">
+                        <button type="button" disabled={role.name === PROTECTED_ROLE} onClick={() => setDeletingRole(role)} aria-label={`Hapus ${role.name}`} className={`${ICON_BUTTON} text-danger hover:bg-danger-soft/50`}>
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </Can>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3 pt-1">
@@ -400,7 +409,7 @@ export default function RolePage() {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="relative flex-1 min-w-45">
+                  <div className="relative flex-1 min-w-[180px]">
                     <Search className="w-4 h-4 text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                     <input
                       type="search"
@@ -497,7 +506,7 @@ export default function RolePage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-              className="relative z-10 w-full max-w-110 bg-surface border border-border rounded-xl shadow-2xl p-6 flex flex-col gap-5"
+              className="relative z-10 w-full max-w-[440px] bg-surface border border-border rounded-xl shadow-2xl p-6 flex flex-col gap-5"
             >
               <div className="flex items-start gap-4">
                 <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${deletingUserCount > 0 ? "bg-warning-soft text-warning" : "bg-danger-soft text-danger"}`}>

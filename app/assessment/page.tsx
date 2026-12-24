@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import { useCurrentMonth } from "@/hooks/use-current-period";
 import React, { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -96,14 +97,16 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
             <h1 className="text-[22px] sm:text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">Daftar Penilaian</h1>
             <p className="text-[13px] sm:text-[14px] leading-5 text-on-surface-muted">Semua penilaian KPI yang dapat Anda lihat</p>
           </div>
-          <button
-            type="button"
-            onClick={openNewAssessmentDrawer}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4.5 h-4.5" />
-            <span>Penilaian Baru</span>
-          </button>
+          <Can permission="kpi.assess">
+            <button
+              type="button"
+              onClick={openNewAssessmentDrawer}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4.5 h-4.5" />
+              <span>Penilaian Baru</span>
+            </button>
+          </Can>
         </div>
 
         {/* Filter Bar */}
@@ -249,10 +252,12 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
                         </button>
                       )}
                       {asmt.status === "draft" && (
-                        <button type="button" onClick={() => deleteAssessment(asmt.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-danger/30 text-[12px] font-medium text-danger">
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Hapus</span>
-                        </button>
+                        <Can permission="kpi.assess">
+                          <button type="button" onClick={() => deleteAssessment(asmt.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-danger/30 text-[12px] font-medium text-danger">
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </Can>
                       )}
                     </div>
                   </div>
@@ -371,17 +376,19 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
                               </button>
                             )}
                             {asmt.status === "draft" && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  deleteAssessment(asmt.id);
-                                }}
-                                className="w-full px-3 py-2 text-[13px] text-danger hover:bg-danger-soft flex items-center gap-2"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                                <span>Hapus Draft</span>
-                              </button>
+                              <Can permission="kpi.assess">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    deleteAssessment(asmt.id);
+                                  }}
+                                  className="w-full px-3 py-2 text-[13px] text-danger hover:bg-danger-soft flex items-center gap-2"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                  <span>Hapus Draft</span>
+                                </button>
+                              </Can>
                             )}
                           </FloatingMenu>
                         )}

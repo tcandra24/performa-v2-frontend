@@ -1,5 +1,7 @@
 "use client";
 
+import { useAppModules } from "@/hooks/use-app-modules";
+import { canAccess } from "@/lib/access";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -67,7 +69,7 @@ const PERIOD_OPTIONS = Array.from({ length: 12 }, (_, i) => {
 export function AppShell({ breadcrumbs, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { hydrated, currentUser, logout, selectedPeriod, setSelectedPeriod, globalSearch, setGlobalSearch, sidebarCollapsed, setSidebarCollapsed, toast, dismissToast } = usePerforma();
+  const { hydrated, currentUser, can, logout, selectedPeriod, setSelectedPeriod, globalSearch, setGlobalSearch, sidebarCollapsed, setSidebarCollapsed, toast, dismissToast } = usePerforma();
 
   const { notifications, unreadCount: unreadNotifs, markAllRead: markAllNotificationsRead } = useNotifications();
 
@@ -86,6 +88,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
   const moduleSwitcherRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLDivElement>(null);
 
+  const modules = useAppModules();
   const activeModule = useMemo(() => getActiveModule(pathname), [pathname]);
   const { trackModuleVisit } = useRecentModuleIds();
 
@@ -296,6 +299,20 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
       },
     ];
   }
+
+  // hanya tampilkan menu yang boleh dibuka; bagian yang kosong ikut hilang
+  navSections = navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.flatMap((item) => {
+        if (item.moduleIdToTrack) {
+          const mod = modules.find((m) => m.id === item.moduleIdToTrack);
+          return mod ? [{ ...item, href: mod.href }] : [];
+        }
+        return !item.href || canAccess(can, item.href) ? [item] : [];
+      }),
+    }))
+    .filter((section) => section.items.length > 0);
 
   const ActiveModuleIcon = activeModule.icon;
   const effectiveBreadcrumbs = breadcrumbs || [{ label: "Performa", href: "/home" }, { label: activeModule.name }];
@@ -872,7 +889,17 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
         )}
 
         {/* Page Content */}
-        {children}
+        {canAccess(can, pathname) ? (
+          children
+        ) : (
+          <main className="flex-1 p-8 flex flex-col items-center justify-center text-center gap-2">
+            <h1 className="text-[18px] font-semibold text-on-surface">Akses ditolak</h1>
+            <p className="text-[14px] text-on-surface-muted">Anda tidak memiliki izin untuk membuka halaman ini.</p>
+            <Link href="/home" className="mt-2 text-[14px] font-medium text-primary hover:text-primary-hover">
+              Kembali ke Beranda
+            </Link>
+          </main>
+        )}
       </div>
 
       {/* Global New Assessment Drawer */}

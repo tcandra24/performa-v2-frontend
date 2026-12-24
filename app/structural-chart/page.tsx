@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, ChevronDown, ChevronRight, Info, Minus, Plus, Search, UnfoldVertical, X } from "lucide-react";
@@ -559,9 +560,11 @@ function OrgTreeBranch({
             <span className="text-[12px] text-on-surface-muted">0 bawahan</span>
           )}
 
-          <button type="button" onClick={() => onEdit(node)} className="text-[12px] font-medium text-primary hover:text-primary-hover">
-            Ubah
-          </button>
+          <Can permission="org.manage">
+            <button type="button" onClick={() => onEdit(node)} className="text-[12px] font-medium text-primary hover:text-primary-hover">
+              Ubah
+            </button>
+          </Can>
         </div>
       </article>
 
@@ -679,14 +682,16 @@ export default function BaganStrukturPage() {
             <h1 className="text-[22px] sm:text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">Bagan Struktur</h1>
             <p className="text-[14px] text-on-surface-muted">Hierarki jabatan. Siapa berada di bawah siapa.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setNewNodeOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
-          >
-            <Plus className="w-4.5 h-4.5" aria-hidden="true" />
-            <span>Node Baru</span>
-          </button>
+          <Can permission="org.manage">
+            <button
+              type="button"
+              onClick={() => setNewNodeOpen(true)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
+            >
+              <Plus className="w-4.5 h-4.5" aria-hidden="true" />
+              <span>Node Baru</span>
+            </button>
+          </Can>
         </header>
 
         {/* Toolbar */}
@@ -856,9 +861,11 @@ export default function BaganStrukturPage() {
                       )}
 
                       <div className="flex justify-end pt-2 border-t border-border">
-                        <button type="button" onClick={() => setEditingNode(node)} className="px-3 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-[12px] font-medium text-primary">
-                          Ubah Node
-                        </button>
+                        <Can permission="org.manage">
+                          <button type="button" onClick={() => setEditingNode(node)} className="px-3 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-[12px] font-medium text-primary">
+                            Ubah Node
+                          </button>
+                        </Can>
                       </div>
                     </article>
                   );
@@ -939,9 +946,11 @@ export default function BaganStrukturPage() {
                             </span>
                           </td>
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                            <button type="button" onClick={() => setEditingNode(node)} className="text-[12px] font-medium text-primary hover:text-primary-hover">
-                              Ubah
-                            </button>
+                            <Can permission="org.manage">
+                              <button type="button" onClick={() => setEditingNode(node)} className="text-[12px] font-medium text-primary hover:text-primary-hover">
+                                Ubah
+                              </button>
+                            </Can>
                           </td>
                         </tr>
                       );

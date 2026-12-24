@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronDown, Clock, Info, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -376,9 +377,11 @@ export default function PengaturanApproverPage() {
                         <h2 className="text-[15px] font-semibold text-on-surface">{rule.areaName}</h2>
                         <p className="text-[11px] text-on-surface-muted tabular-nums">Diperbarui: {rule.updatedAt || "—"}</p>
                       </div>
-                      <button type="button" onClick={() => setEditingRuleId(rule.id)} className="px-3 py-1.5 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[12px] font-medium transition-colors shrink-0">
-                        Ubah
-                      </button>
+                      <Can permission="kpi.manage">
+                        <button type="button" onClick={() => setEditingRuleId(rule.id)} className="px-3 py-1.5 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[12px] font-medium transition-colors shrink-0">
+                          Ubah
+                        </button>
+                      </Can>
                     </div>
 
                     <div className="grid grid-cols-1 gap-2 rounded-lg bg-surface-subtle border border-border p-3">
@@ -474,9 +477,11 @@ export default function PengaturanApproverPage() {
 
                         <td className="px-5 py-4 text-[12px] text-on-surface-muted tabular-nums whitespace-nowrap">{rule.updatedAt || "—"}</td>
                         <td className="px-5 py-4 text-right whitespace-nowrap">
-                          <button type="button" onClick={() => setEditingRuleId(rule.id)} className="px-3 py-1.5 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[12px] font-medium transition-colors">
-                            Ubah
-                          </button>
+                          <Can permission="kpi.manage">
+                            <button type="button" onClick={() => setEditingRuleId(rule.id)} className="px-3 py-1.5 rounded bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[12px] font-medium transition-colors">
+                              Ubah
+                            </button>
+                          </Can>
                         </td>
                       </tr>
                     );

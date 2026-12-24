@@ -45,7 +45,8 @@ function PermissionName({ name }: { name: string }) {
 }
 
 export default function MatriksHakAksesPage() {
-  const { showToast } = usePerforma();
+  const { showToast, can } = usePerforma();
+  const canManage = can("role.manage");
   const rolesQ = useRoles();
   const usersQ = useUsers();
   const permissionsQ = usePermissions();
@@ -74,6 +75,7 @@ export default function MatriksHakAksesPage() {
   const diffCount = roles.reduce((n, r) => n + accessPermissions.filter((p) => isChanged(r, p.name)).length, 0);
 
   const setCells = (role: AppRole, perms: string[], value: boolean) =>
+    canManage &&
     setPending((prev) => {
       const next = { ...prev };
       perms.forEach((perm) => {
@@ -169,7 +171,7 @@ export default function MatriksHakAksesPage() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-surface-subtle border-b border-border">
                 <tr>
-                  <th scope="col" className="px-5 py-4 min-w-75 align-bottom sticky left-0 bg-surface-subtle z-10">
+                  <th scope="col" className="px-5 py-4 min-w-[300px] align-bottom sticky left-0 bg-surface-subtle z-10">
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[12px] font-semibold text-on-surface">Izin Akses</span>
                       <span className="text-[12px] font-normal text-on-surface-muted tabular-nums">
@@ -180,7 +182,7 @@ export default function MatriksHakAksesPage() {
                   {roles.map((role) => {
                     const state = roleState(role);
                     return (
-                      <th key={role.id} scope="col" className="px-4 py-4 min-w-36 text-center border-l border-border align-bottom">
+                      <th key={role.id} scope="col" className="px-4 py-4 min-w-[144px] text-center border-l border-border align-bottom">
                         <div className="flex flex-col items-center gap-1.5">
                           <span className={`inline-flex px-3 py-0.5 rounded-full text-[13px] font-semibold whitespace-nowrap ${ROLE_BADGE_CLASS[role.tone]}`}>{role.name}</span>
                           <span className="text-[12px] font-normal text-on-surface-muted tabular-nums whitespace-nowrap">{userCount(role)} pengguna</span>
@@ -217,17 +219,17 @@ export default function MatriksHakAksesPage() {
                       </tr>
                       {items.map((perm) => (
                         <tr key={perm.id} className="hover:bg-surface-subtle/70 transition-colors">
-                          <td className="px-5 py-3.5 sticky left-0 bg-surface z-1">
+                          <td className="px-5 py-3.5 sticky left-0 bg-surface z-[1]">
                             <PermissionName name={perm.name} />
                           </td>
                           {roles.map((role) => (
                             <td key={role.id} className={`p-0 border-l border-border transition-colors relative ${isChecked(role, perm.name) ? "bg-primary-soft hover:bg-primary-soft/80" : "bg-surface hover:bg-surface-subtle"}`}>
                               {isChanged(role, perm.name) && <span aria-hidden="true" title="Belum disimpan" className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-warning" />}
-                              <label className="flex items-center justify-center w-full h-full min-h-15 cursor-pointer">
+                              <label className="flex items-center justify-center w-full h-full min-h-[60px] cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={isChecked(role, perm.name)}
-                                  disabled={saving || isLockedPermission(role.name, perm.name)}
+                                  disabled={!canManage || saving || isLockedPermission(role.name, perm.name)}
                                   onChange={() => setCells(role, [perm.name], !isChecked(role, perm.name))}
                                   aria-label={`${perm.name} untuk ${role.name}`}
                                   className={CHECKBOX}
@@ -294,7 +296,7 @@ export default function MatriksHakAksesPage() {
                             <input
                               type="checkbox"
                               checked={isChecked(role, perm.name)}
-                              disabled={saving || isLockedPermission(role.name, perm.name)}
+                              disabled={!canManage || saving || isLockedPermission(role.name, perm.name)}
                               onChange={() => setCells(role, [perm.name], !isChecked(role, perm.name))}
                               className={`${CHECKBOX} shrink-0`}
                             />

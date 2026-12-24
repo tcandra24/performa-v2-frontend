@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Ban, Check, CheckCircle2, ChevronDown, Info, Network, Plus, Search, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -609,14 +610,16 @@ export default function IzinMenilaiPage() {
           </div>
 
           {activeTab === "izin-khusus" && (
-            <button
-              type="button"
-              onClick={openCreateDrawer}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
-            >
-              <Plus className="w-4.5 h-4.5" aria-hidden="true" />
-              <span>Izin Baru</span>
-            </button>
+            <Can permission="org.manage">
+              <button
+                type="button"
+                onClick={openCreateDrawer}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors shrink-0"
+              >
+                <Plus className="w-4.5 h-4.5" aria-hidden="true" />
+                <span>Izin Baru</span>
+              </button>
+            </Can>
           )}
         </header>
 
@@ -649,10 +652,12 @@ export default function IzinMenilaiPage() {
               <div className="px-6 py-14 text-center flex flex-col items-center gap-3">
                 <p className="text-[15px] font-semibold text-on-surface">Belum ada izin menilai khusus</p>
                 <p className="text-[13px] text-on-surface-muted max-w-md">Tambahkan izin khusus agar HR atau posisi tertentu dapat menilai karyawan di luar jalur atasan langsung.</p>
-                <button type="button" onClick={openCreateDrawer} className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-medium transition-colors">
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Izin Baru</span>
-                </button>
+                <Can permission="org.manage">
+                  <button type="button" onClick={openCreateDrawer} className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-medium transition-colors">
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Izin Baru</span>
+                  </button>
+                </Can>
               </div>
             ) : (
               <>
@@ -707,12 +712,16 @@ export default function IzinMenilaiPage() {
                         </div>
 
                         <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                          <button type="button" onClick={() => openEditDrawer(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium">
-                            Ubah
-                          </button>
-                          <button type="button" onClick={() => setPendingDeletePerm(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
-                            Hapus
-                          </button>
+                          <Can permission="org.manage">
+                            <button type="button" onClick={() => openEditDrawer(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium">
+                              Ubah
+                            </button>
+                          </Can>
+                          <Can permission="org.manage">
+                            <button type="button" onClick={() => setPendingDeletePerm(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
+                              Hapus
+                            </button>
+                          </Can>
                         </div>
                       </article>
                     );
@@ -794,12 +803,16 @@ export default function IzinMenilaiPage() {
                             </td>
 
                             <td className="px-5 py-4 text-right whitespace-nowrap">
-                              <button type="button" onClick={() => openEditDrawer(perm)} className="text-on-surface-subtle hover:text-on-surface text-[12px] font-medium mr-3 transition-colors">
-                                Ubah
-                              </button>
-                              <button type="button" onClick={() => setPendingDeletePerm(perm)} className="text-danger hover:underline text-[12px] font-medium transition-colors">
-                                Hapus
-                              </button>
+                              <Can permission="org.manage">
+                                <button type="button" onClick={() => openEditDrawer(perm)} className="text-on-surface-subtle hover:text-on-surface text-[12px] font-medium mr-3 transition-colors">
+                                  Ubah
+                                </button>
+                              </Can>
+                              <Can permission="org.manage">
+                                <button type="button" onClick={() => setPendingDeletePerm(perm)} className="text-danger hover:underline text-[12px] font-medium transition-colors">
+                                  Hapus
+                                </button>
+                              </Can>
                             </td>
                           </tr>
                         );
@@ -828,13 +841,15 @@ export default function IzinMenilaiPage() {
                       </h2>
                       <p className="text-[12px] text-on-surface-muted">{limit === 1 ? "Hanya atasan langsung (Level 1) yang otomatis boleh menilai." : "Berlaku otomatis untuk seluruh hierarki bagan struktur perusahaan ini."}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setEditingCompanyId(company.id)}
-                      className="w-full sm:w-auto px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors shrink-0"
-                    >
-                      Ubah
-                    </button>
+                    <Can permission="org.manage">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCompanyId(company.id)}
+                        className="w-full sm:w-auto px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors shrink-0"
+                      >
+                        Ubah
+                      </button>
+                    </Can>
                   </div>
 
                   {/* Hierarchy Illustration */}

@@ -6,8 +6,9 @@ import { fetchAll } from "@/lib/api/master";
 import { mapPermission, mapRole, mapUser, toRoleBody, toUserBody, type AccessPermission, type ApiPermission, type ApiRole, type ApiSystemUser, type AppRole, type RoleInput, type SystemUser, type UserInput } from "@/lib/api/users";
 import { qk } from "@/lib/query-keys";
 
-export const useUsers = () =>
+export const useUsers = (options: { enabled?: boolean } = {}) =>
   useQuery<SystemUser[], ApiError>({
+    enabled: options.enabled ?? true,
     queryKey: qk.setting("users"),
     queryFn: async () => (await fetchAll<ApiSystemUser>("/setting/users")).map(mapUser),
   });

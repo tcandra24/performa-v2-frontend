@@ -1,5 +1,6 @@
 "use client";
 
+import { Can } from "@/components/Can";
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,14 +80,16 @@ export default function DashboardPage() {
             <h1 className="text-[22px] sm:text-[24px] leading-8 font-semibold tracking-[-0.3px] text-on-surface">Dashboard</h1>
             <p className="text-[13px] sm:text-[14px] leading-5 text-on-surface-muted">Ringkasan penilaian KPI periode {selectedPeriod}</p>
           </div>
-          <button
-            type="button"
-            onClick={openNewAssessmentDrawer}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4.5 h-4.5" />
-            <span>Buat penilaian</span>
-          </button>
+          <Can permission="kpi.assess">
+            <button
+              type="button"
+              onClick={openNewAssessmentDrawer}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4.5 h-4.5" />
+              <span>Buat penilaian</span>
+            </button>
+          </Can>
         </div>
 
         {/* Four Stat Cards */}
@@ -296,18 +299,22 @@ export default function DashboardPage() {
                 <h2 className="text-[16px] font-semibold text-on-surface">Pintasan</h2>
               </header>
               <div className="flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  onClick={openNewAssessmentDrawer}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
-                >
-                  <PlusCircle className="w-4.5 h-4.5" />
-                  <span>Buat penilaian</span>
-                </button>
-                <Link href="/indicator" className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
-                  <Target className="w-4.5 h-4.5" />
-                  <span>Lihat indikator</span>
-                </Link>
+                <Can permission="kpi.assess">
+                  <button
+                    type="button"
+                    onClick={openNewAssessmentDrawer}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors"
+                  >
+                    <PlusCircle className="w-4.5 h-4.5" />
+                    <span>Buat penilaian</span>
+                  </button>
+                </Can>
+                <Can permission="kpi.view">
+                  <Link href="/indicator" className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-on-surface text-[14px] font-medium transition-colors">
+                    <Target className="w-4.5 h-4.5" />
+                    <span>Lihat indikator</span>
+                  </Link>
+                </Can>
               </div>
             </article>
           </div>
