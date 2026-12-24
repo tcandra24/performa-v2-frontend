@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowRight, Info } from "lucide-react";
 import { RightDrawer } from "@/components/RightDrawer";
 import type { ActionResult, EmployeeProfileInput } from "@/hooks/use-org";
-import type { Employee } from "@/lib/types";
+import { EmploymentTypeSelect } from "@/components/EmploymentTypeSelect";
+import type { Employee, EmploymentType } from "@/lib/types";
 
 interface EditEmployeeDrawerProps {
   employee: Employee | null;
@@ -18,6 +19,7 @@ function EditEmployeeDrawerInner({ employee, onClose, onSave, onNavigatePlacemen
   const [name, setName] = useState(employee.name);
   const [nik, setNik] = useState(employee.nik);
   const [email, setEmail] = useState(employee.email);
+  const [employmentType, setEmploymentType] = useState<EmploymentType>(employee.employmentType ?? "regular");
   const [active, setActive] = useState(employee.active);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -27,7 +29,7 @@ function EditEmployeeDrawerInner({ employee, onClose, onSave, onNavigatePlacemen
     if (!name.trim()) return;
     setSaving(true);
     setErrorMsg("");
-    const res = await onSave(employee.id, { name: name.trim(), nik, email, active });
+    const res = await onSave(employee.id, { name: name.trim(), nik, email, employmentType, active });
     setSaving(false);
     if (!res.ok) {
       setErrorMsg(res.error || "Gagal menyimpan karyawan."); // mis. NIK/email sudah dipakai
@@ -49,7 +51,7 @@ function EditEmployeeDrawerInner({ employee, onClose, onSave, onNavigatePlacemen
             Batal
           </button>
           <button type="submit" form="edit-employee-form" disabled={!name.trim() || saving} className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors disabled:opacity-50">
-            Simpan
+            {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </>
       }
@@ -106,6 +108,8 @@ function EditEmployeeDrawerInner({ employee, onClose, onSave, onNavigatePlacemen
           </div>
         </div>
 
+        <EmploymentTypeSelect id="edit-emp-type" value={employmentType} onChange={setEmploymentType} />
+
         <div className="pt-4 border-t border-border flex items-center justify-between gap-4">
           <div className="flex flex-col">
             <span className="text-[14px] font-semibold text-on-surface">Aktif</span>
@@ -142,7 +146,7 @@ function EditEmployeeDrawerInner({ employee, onClose, onSave, onNavigatePlacemen
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             ) : (
-              <Link href={`/master/karyawan/${employee.id}?tab=riwayat`} onClick={onClose} className="inline-flex items-center gap-1.5 text-[12px] font-medium text-primary hover:text-primary-hover">
+              <Link href={`/master/employees/${employee.id}?tab=riwayat`} onClick={onClose} className="inline-flex items-center gap-1.5 text-[12px] font-medium text-primary hover:text-primary-hover">
                 <span>Buka riwayat penempatan</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>

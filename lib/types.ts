@@ -73,6 +73,7 @@ export interface Employee {
   name: string;
   initials: string;
   email: string;
+  employmentType: EmploymentType;
   positionId: string;
   positionName: string;
   departmentId: string;
@@ -223,6 +224,8 @@ export interface CompanyLevelLimit {
 export type AssessmentStatus = "draft" | "menunggu" | "disetujui" | "ditolak";
 
 export type ApprovalStepStatus = "disetujui" | "menunggu" | "ditolak" | "belum_giliran";
+
+export type EmploymentType = "regular" | "outsourcing" | "intern";
 
 export interface ApprovalStep {
   level: 1 | 2 | 3;

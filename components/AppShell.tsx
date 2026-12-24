@@ -242,7 +242,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
         title: "PENGATURAN",
         items: [
           { href: "/setting/users", label: "Pengguna", icon: UsersRound, match: (p: string) => p === "/setting/users" },
-          { href: "/setting/roles", label: "Role", icon: Shield, match: (p: string) => p === "/setting/roles" },
+          { href: "/setting/roles", label: "Role", icon: Shield, match: (p: string) => p.startsWith("/setting/roles") },
           { href: "/setting/permissions", label: "Izin Akses", icon: KeyRound, match: (p: string) => p === "/setting/permissions" },
         ],
       },

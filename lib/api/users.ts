@@ -1,0 +1,97 @@
+import { initialsOf } from "@/lib/api/auth";
+import { formatIsoTimestamp } from "@/lib/api/master";
+
+export interface ApiSystemUser {
+  id: string;
+  name: string;
+  email: string;
+  employee_id: string | null;
+  roles: string[];
+  direct_permissions?: string[];
+  email_verified_at?: string | null;
+  created_at?: string;
+}
+
+export interface SystemUser {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  employeeId: string | null;
+  roles: string[];
+  directPermissions: string[];
+  emailVerified: boolean;
+  createdAt?: string;
+}
+
+export interface AppRole {
+  id: string;
+  name: string;
+  tone: "primary" | "success" | "info" | "warning" | "muted";
+  guard: string;
+  permissionNames: string[];
+  createdAt?: string;
+}
+
+export interface ApiRole {
+  id: string;
+  name: string;
+  guard_name: string;
+  created_at?: string;
+  permissions?: { name: string }[];
+}
+
+export interface RoleInput {
+  name: string;
+  permissionNames: string[];
+}
+
+export interface AccessPermission {
+  id: string;
+  name: string;
+}
+
+export interface UserInput {
+  name: string;
+  email: string;
+  /** kosong = tidak diubah (hanya saat ubah) */
+  password?: string;
+  employeeId: string | null;
+  /** id role; undefined = jangan ubah role */
+  roleIds?: string[];
+  directPermissions?: string[];
+}
+
+export const mapUser = (u: ApiSystemUser): SystemUser => ({
+  id: u.id,
+  name: u.name,
+  initials: initialsOf(u.name),
+  email: u.email,
+  employeeId: u.employee_id,
+  roles: u.roles,
+  directPermissions: u.direct_permissions ?? [],
+  emailVerified: !!u.email_verified_at,
+  createdAt: formatIsoTimestamp(u.created_at),
+});
+
+const ROLE_TONES: Record<string, AppRole["tone"]> = { admin: "primary", evaluator: "info" };
+
+export const mapRole = (r: ApiRole): AppRole => ({
+  id: r.id,
+  name: r.name,
+  tone: ROLE_TONES[r.name] ?? "muted",
+  guard: r.guard_name,
+  permissionNames: (r.permissions ?? []).map((p) => p.name),
+  createdAt: formatIsoTimestamp(r.created_at),
+});
+
+export const toRoleBody = (i: RoleInput) => ({ name: i.name, permissions: i.permissionNames });
+
+export const toUserBody = (i: UserInput) => ({
+  name: i.name,
+  email: i.email,
+  ...(i.password && { password: i.password, password_confirmation: i.password }),
+  employee_id: i.employeeId,
+  roles: i.roleIds,
+  direct_permissions: i.directPermissions,
+});

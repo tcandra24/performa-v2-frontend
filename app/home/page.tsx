@@ -2,24 +2,39 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
-import { BarChart3, Building2, CalendarCheck2, Plus, Settings, Target } from "lucide-react";
+import { Building2, Plus, Settings, Target } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useRecentModuleIds } from "@/components/ModuleSwitcher";
 import { usePerforma } from "@/context/PerformaContext";
 
+import { useOrgData } from "@/hooks/use-org";
+
+import { NO_ASSESSMENTS, usePendingApprovals } from "@/hooks/use-assessments";
+import { departmentHooks } from "@/hooks/use-master";
+import type { SystemUser } from "@/lib/api/users";
+import { useUsers } from "@/hooks/use-users";
+
+const NO_USERS: SystemUser[] = [];
+
 function BerandaContent() {
-  const { currentUser, users, employees, departments, getPendingApprovalsForUser } = usePerforma();
+  const { currentUser } = usePerforma();
   const { trackModuleVisit } = useRecentModuleIds();
+
+  const { employees } = useOrgData();
+  const usersQ = useUsers();
+
+  const getDepartments = departmentHooks.useList();
+  const departments = getDepartments.data ?? [];
 
   const firstName = useMemo(() => {
     if (!currentUser?.name) return "Pengguna";
     return currentUser.name.trim().split(/\s+/)[0] || currentUser.name;
   }, [currentUser]);
 
-  const pendingCount = useMemo(() => {
-    if (!currentUser) return 0;
-    return getPendingApprovalsForUser(currentUser.id).length;
-  }, [currentUser, getPendingApprovalsForUser]);
+  const pendingQ = usePendingApprovals({ enabled: !!currentUser, poll: true });
+  const pendingApprovals = pendingQ.data ?? NO_ASSESSMENTS;
+
+  const users = usersQ.data ?? NO_USERS;
 
   return (
     <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-6 sm:gap-8 w-full">
@@ -50,8 +65,8 @@ function BerandaContent() {
               </div>
             </div>
             <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-              <span className={`text-[12px] font-medium truncate tabular-nums ${pendingCount > 0 ? "text-warning" : "text-on-surface-muted"}`}>
-                {pendingCount > 0 ? `${pendingCount} penilaian menunggu persetujuan Anda` : "Semua persetujuan telah ditinjau"}
+              <span className={`text-[12px] font-medium truncate tabular-nums ${pendingApprovals.length > 0 ? "text-warning" : "text-on-surface-muted"}`}>
+                {pendingApprovals.length > 0 ? `${pendingApprovals} penilaian menunggu persetujuan Anda` : "Semua persetujuan telah ditinjau"}
               </span>
               <span className="text-[12px] font-medium text-primary shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
             </div>
@@ -112,9 +127,6 @@ function BerandaContent() {
               </div>
             </div>
             <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-              {/* <span className="text-[12px] text-on-surface-muted truncate tabular-nums">
-                {users.length} pengguna · {roles.length} role aktif
-              </span> */}
               <span className="text-[12px] text-on-surface-muted truncate tabular-nums">{users.length} pengguna</span>
               <span className="text-[12px] font-medium text-on-slate-soft shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
             </div>

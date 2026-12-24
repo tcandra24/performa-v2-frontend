@@ -7,9 +7,12 @@ import { AppShell } from "@/components/AppShell";
 import { EditEmployeeDrawer } from "@/components/EditEmployeeDrawer";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
+import { EmploymentBadge } from "@/components/EmploymentBadge";
+import { EmploymentTypeSelect } from "@/components/EmploymentTypeSelect";
+import { EMPLOYMENT_TYPES, employmentTypeOf } from "@/lib/employment";
 import { useOrgActions, useOrgData } from "@/hooks/use-org";
 import { getTodayIsoDate } from "@/lib/kpi-calc";
-import type { Employee } from "@/lib/types";
+import type { Employee, EmploymentType } from "@/lib/types";
 
 const PAGE_SIZE = 15;
 
@@ -47,6 +50,7 @@ function NewEmployeeDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const [nik, setNik] = useState("");
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
+  const [employmentType, setEmploymentType] = useState<EmploymentType>("regular");
 
   const selectedEntry = activeNodes.find((item) => item.node.id === selectedNodeId) ?? null;
 
@@ -76,6 +80,7 @@ function NewEmployeeDrawer({ open, onClose }: { open: boolean; onClose: () => vo
       active,
       nik,
       email,
+      employmentType,
     });
     setSaving(false);
     if (!res.ok) {
@@ -103,7 +108,7 @@ function NewEmployeeDrawer({ open, onClose }: { open: boolean; onClose: () => vo
             disabled={!name.trim() || !selectedNodeId || saving}
             className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium transition-colors disabled:opacity-50"
           >
-            Simpan
+            {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </>
       }
@@ -161,6 +166,7 @@ function NewEmployeeDrawer({ open, onClose }: { open: boolean; onClose: () => vo
               />
             </div>
           </div>
+          <EmploymentTypeSelect id="emp-type" value={employmentType} onChange={setEmploymentType} />
         </section>
 
         {/* Section 2: Penempatan awal */}
@@ -275,6 +281,7 @@ export default function MasterKaryawanPage() {
   const [deptFilter, setDeptFilter] = useState("semua");
   const [positionFilter, setPositionFilter] = useState("semua");
   const [statusFilter, setStatusFilter] = useState("semua");
+  const [typeFilter, setTypeFilter] = useState("semua");
   const [currentPage, setCurrentPage] = useState(1);
 
   const [newDrawerOpen, setNewDrawerOpen] = useState(false);
@@ -300,9 +307,10 @@ export default function MasterKaryawanPage() {
       if (positionFilter !== "semua" && emp.positionName !== positionFilter) return false;
       if (statusFilter === "aktif" && !emp.active) return false;
       if (statusFilter === "nonaktif" && emp.active) return false;
+      if (typeFilter !== "semua" && employmentTypeOf(emp.employmentType) !== typeFilter) return false;
       return true;
     });
-  }, [employees, search, companyFilter, areaFilter, deptFilter, positionFilter, statusFilter]);
+  }, [employees, search, companyFilter, areaFilter, deptFilter, positionFilter, statusFilter, typeFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -442,6 +450,23 @@ export default function MasterKaryawanPage() {
             <option value="aktif">Aktif</option>
             <option value="nonaktif">Nonaktif</option>
           </select>
+
+          <select
+            aria-label="Filter Jenis Karyawan"
+            value={typeFilter}
+            onChange={(e) => {
+              setTypeFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="rounded border border-border bg-surface px-3 py-2 text-[14px] text-on-surface focus:outline-none focus:border-primary"
+          >
+            <option value="semua">Semua Jenis</option>
+            {EMPLOYMENT_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
         </section>
 
         {/* Table Card */}
@@ -467,6 +492,7 @@ export default function MasterKaryawanPage() {
                           <p className="text-[12px] text-on-surface-muted truncate">
                             {emp.positionName} • {emp.departmentName}
                           </p>
+                          <EmploymentBadge type={emp.employmentType} size="sm" className="mt-1" />
                         </div>
                       </div>
                       <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${emp.active ? "bg-success-soft text-on-success-soft" : "bg-surface-muted text-on-surface-subtle"}`}>
@@ -542,8 +568,9 @@ export default function MasterKaryawanPage() {
                           <div className="flex items-center gap-2.5">
                             <AvatarCircle initials={emp.initials} tone={emp.avatarTone} size="md" />
                             <Link href={`/master/employees/${emp.id}`} className="text-[14px] font-semibold text-on-surface hover:text-primary transition-colors">
-                              {emp.name}
+                              {emp.name} - {emp.employmentType}
                             </Link>
+                            <EmploymentBadge type={emp.employmentType} size="sm" />
                           </div>
                         </td>
                         <td className="px-5 py-3.5 text-[14px] text-on-surface whitespace-nowrap">{emp.positionName}</td>

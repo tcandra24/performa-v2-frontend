@@ -3,356 +3,29 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, Check, ChevronDown, Eye, EyeOff, MoreVertical, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { FloatingMenu } from "@/components/FloatingMenu";
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
 import { usePerforma } from "@/context/PerformaContext";
-import type { Employee, UserAccount } from "@/lib/types";
-
-// Sementara
-import { useCallback } from "react";
-
-interface PersistedState {
-  currentUserId: string | null;
-  selectedPeriod: string;
-  users: UserAccount[];
-  roles: AppRole[];
-}
-const [state, setState] = useState<PersistedState>(DEFAULT_STATE);
-
-export interface AppRole {
-  id: string;
-  name: string;
-  tone: "primary" | "success" | "info" | "warning" | "muted";
-  guard?: string;
-  createdAt?: string;
-  permissionNames: string[];
-}
-
-export interface UserAccount {
-  id: string;
-  name: string;
-  initials: string;
-  email: string;
-  password: string;
-  roleLabel: string;
-  roleType: RoleType;
-  approverLevel?: 1 | 2 | 3;
-  avatarTone: "primary" | "info" | "success" | "warning" | "danger" | "muted";
-  roles?: string[];
-  directPermissions?: string[];
-  employeeId?: string | null;
-  emailVerified?: boolean;
-  createdAt?: string;
-}
-
-export interface AccessPermission {
-  id: string;
-  name: string;
-  guard: string;
-  createdAt: string;
-}
-
-const roles: AppRole[] = [
-  {
-    id: "role-admin",
-    name: "admin",
-    tone: "primary",
-    guard: "web",
-    createdAt: "5 Des 2026",
-    permissionNames: ["master.view", "master.manage", "org.view", "kpi.view", "kpi.manage", "kpi.assess"],
-  },
-  {
-    id: "role-penilai",
-    name: "penilai",
-    tone: "info",
-    guard: "web",
-    createdAt: "5 Des 2026",
-    permissionNames: ["kpi.assess"],
-  },
-  {
-    id: "role-hr-admin",
-    name: "hr_admin",
-    tone: "success",
-    guard: "web",
-    createdAt: "7 Des 2026",
-    permissionNames: ["master.view", "master.manage", "org.view", "kpi.manage"],
-  },
-  {
-    id: "role-viewer",
-    name: "viewer",
-    tone: "muted",
-    guard: "web",
-    createdAt: "9 Des 2026",
-    permissionNames: ["master.view", "org.view", "kpi.view"],
-  },
-];
-
-export const accessPermissions: AccessPermission[] = [
-  { id: "ap-master-view", name: "master.view", guard: "web", createdAt: "5 Des 2026" },
-  { id: "ap-master-manage", name: "master.manage", guard: "web", createdAt: "5 Des 2026" },
-  { id: "ap-org-view", name: "org.view", guard: "web", createdAt: "5 Des 2026" },
-  { id: "ap-org-manage", name: "org.manage", guard: "web", createdAt: "5 Des 2026" },
-  { id: "ap-kpi-view", name: "kpi.view", guard: "web", createdAt: "5 Des 2026" },
-  { id: "ap-kpi-manage", name: "kpi.manage", guard: "web", createdAt: "5 Des 2026" },
-  { id: "ap-kpi-assess", name: "kpi.assess", guard: "web", createdAt: "5 Des 2026" },
-];
-
-export const users: UserAccount[] = [
-  {
-    id: "user-admin",
-    name: "Administrator",
-    initials: "AD",
-    email: "admin@performa.id",
-    password: "password123",
-    roleLabel: "Admin Sistem",
-    roleType: "admin",
-    avatarTone: "primary",
-    roles: ["admin"],
-    directPermissions: [],
-    employeeId: null,
-    emailVerified: true,
-    createdAt: "5 Des 2026",
-  },
-  {
-    id: "user-siti",
-    name: "Siti Manager",
-    initials: "SM",
-    email: "siti.manager@performa.co.id",
-    password: "password123",
-    roleLabel: "Approver Level 1",
-    roleType: "approver",
-    approverLevel: 1,
-    avatarTone: "warning",
-    roles: ["penilai"],
-    directPermissions: [],
-    employeeId: "emp-siti",
-    emailVerified: true,
-    createdAt: "6 Des 2026",
-  },
-  {
-    id: "user-andi",
-    name: "Andi Supervisor",
-    initials: "AS",
-    email: "andi.supervisor@performa.co.id",
-    password: "password123",
-    roleLabel: "Penilai",
-    roleType: "penilai",
-    avatarTone: "primary",
-    roles: ["penilai"],
-    directPermissions: [],
-    employeeId: "emp-andi",
-    emailVerified: true,
-    createdAt: "6 Des 2026",
-  },
-  {
-    id: "user-eko",
-    name: "Eko HR",
-    initials: "EH",
-    email: "eko.hr@performa.co.id",
-    password: "password123",
-    roleLabel: "Approver Level 2",
-    roleType: "approver",
-    approverLevel: 2,
-    avatarTone: "info",
-    roles: ["penilai", "hr_admin", "viewer"],
-    directPermissions: [],
-    employeeId: "emp-eko",
-    emailVerified: true,
-    createdAt: "6 Des 2026",
-  },
-  {
-    id: "user-budi",
-    name: "Budi Direktur",
-    initials: "BD",
-    email: "budi.direktur@performa.co.id",
-    password: "password123",
-    roleLabel: "Approver Level 3",
-    roleType: "approver",
-    approverLevel: 3,
-    avatarTone: "success",
-    roles: ["admin", "viewer"],
-    directPermissions: [],
-    employeeId: "emp-budi",
-    emailVerified: true,
-    createdAt: "6 Des 2026",
-  },
-  {
-    id: "user-dewi",
-    name: "Dewi Staf",
-    initials: "DS",
-    email: "dewi.staf@performa.co.id",
-    password: "password123",
-    roleLabel: "Pengguna",
-    roleType: "penilai",
-    avatarTone: "muted",
-    roles: [],
-    directPermissions: [],
-    employeeId: "emp-dewi",
-    emailVerified: true,
-    createdAt: "7 Des 2026",
-  },
-  {
-    id: "user-rina",
-    name: "Rina Staf",
-    initials: "RS",
-    email: "rina.staf@performa.co.id",
-    password: "password123",
-    roleLabel: "Viewer",
-    roleType: "penilai",
-    avatarTone: "warning",
-    roles: ["viewer"],
-    directPermissions: [],
-    employeeId: "emp-rina",
-    emailVerified: false,
-    createdAt: "9 Des 2026",
-  },
-  {
-    id: "user-fajar",
-    name: "Fajar Pratama",
-    initials: "FP",
-    email: "fajar.pratama@performa.co.id",
-    password: "password123",
-    roleLabel: "Penilai",
-    roleType: "penilai",
-    avatarTone: "success",
-    roles: ["penilai"],
-    directPermissions: [],
-    employeeId: "emp-fajar",
-    emailVerified: true,
-    createdAt: "10 Des 2026",
-  },
-];
-
-const DEFAULT_STATE: PersistedState = {
-  currentUserId: "user-andi",
-  selectedPeriod: "Maret 2026",
-  users: users,
-  roles: roles,
-};
-
-const createUser = useCallback(
-  (input: { name: string; email: string; password: string; employeeId: string | null; roles: string[]; directPermissions: string[]; emailVerified?: boolean }) => {
-    const normalizedEmail = input.email.trim().toLowerCase();
-    if (state.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-      return { ok: false, error: "Email sudah dipakai.", field: "email" as const };
-    }
-    if (input.password.length < 8) {
-      return {
-        ok: false,
-        error: "Kata sandi minimal 8 karakter.",
-        field: "password" as const,
-      };
-    }
-    if (input.employeeId && state.users.some((u) => u.employeeId === input.employeeId)) {
-      return {
-        ok: false,
-        error: "Karyawan ini sudah terhubung ke akun lain.",
-        field: "employeeId" as const,
-      };
-    }
-    const tones: UserAccount["avatarTone"][] = ["primary", "info", "success", "warning", "muted"];
-    const { roleLabel, roleType } = deriveRoleMeta(input.roles);
-    const trimmedName = input.name.trim();
-    const newUser: UserAccount = {
-      id: `user-${Date.now()}`,
-      name: trimmedName,
-      initials: computeInitials(trimmedName),
-      email: normalizedEmail,
-      password: input.password,
-      roleLabel,
-      roleType,
-      avatarTone: tones[state.users.length % tones.length],
-      roles: input.roles,
-      directPermissions: input.directPermissions,
-      employeeId: input.employeeId || null,
-      emailVerified: input.emailVerified ?? false,
-      createdAt: formatCurrentIndonesianDate(),
-    };
-    setState((prev) => ({
-      ...prev,
-      users: [...prev.users, newUser],
-    }));
-    showToast("Pengguna baru berhasil ditambahkan.");
-    return { ok: true, user: newUser };
-  },
-  [state.users, showToast],
-);
-
-const updateUser = useCallback(
-  (
-    id: string,
-    input: {
-      name: string;
-      email: string;
-      password?: string;
-      employeeId: string | null;
-      roles: string[];
-      directPermissions: string[];
-    },
-  ) => {
-    const normalizedEmail = input.email.trim().toLowerCase();
-    if (state.users.some((u) => u.id !== id && u.email.toLowerCase() === normalizedEmail)) {
-      return { ok: false, error: "Email sudah dipakai.", field: "email" as const };
-    }
-    if (input.password && input.password.length < 8) {
-      return {
-        ok: false,
-        error: "Kata sandi minimal 8 karakter.",
-        field: "password" as const,
-      };
-    }
-    if (input.employeeId && state.users.some((u) => u.id !== id && u.employeeId === input.employeeId)) {
-      return {
-        ok: false,
-        error: "Karyawan ini sudah terhubung ke akun lain.",
-        field: "employeeId" as const,
-      };
-    }
-    const trimmedName = input.name.trim();
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.map((u) => {
-        if (u.id !== id) return u;
-        const { roleLabel, roleType } = deriveRoleMeta(input.roles);
-        return {
-          ...u,
-          name: trimmedName,
-          initials: computeInitials(trimmedName),
-          email: normalizedEmail,
-          password: input.password ? input.password : u.password,
-          roles: input.roles,
-          directPermissions: input.directPermissions,
-          employeeId: input.employeeId || null,
-          roleLabel: u.approverLevel ? u.roleLabel : roleLabel,
-          roleType: u.approverLevel ? u.roleType : roleType,
-        };
-      }),
-    }));
-    showToast("Perubahan pengguna berhasil disimpan.");
-    return { ok: true };
-  },
-  [state.users, showToast],
-);
-
-const deleteUser = useCallback(
-  (id: string) => {
-    if (id === state.currentUserId) {
-      showToast("Anda tidak bisa menghapus akun sendiri.", "error");
-      return { ok: false, error: "Anda tidak bisa menghapus akun sendiri." };
-    }
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.filter((u) => u.id !== id),
-    }));
-    showToast("Pengguna berhasil dihapus.", "info");
-    return { ok: true };
-  },
-  [state.currentUserId, showToast],
-);
-// ============
+import { useOrgData } from "@/hooks/use-org";
+import { usePermissions, useRoles, useUserActions, useUsers } from "@/hooks/use-users";
+import type { AccessPermission, AppRole, SystemUser, UserInput } from "@/lib/api/users";
+import { ApiError } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import type { Employee } from "@/lib/types";
 
 const PAGE_SIZE = 10;
+
+// referensi kosong yang stabil agar useMemo tidak berulang saat loading
+const NO_USERS: SystemUser[] = [];
+const NO_ROLES: AppRole[] = [];
+const NO_PERMISSIONS: AccessPermission[] = [];
+
+/** nama field validasi backend -> field di form */
+const SERVER_FIELDS = { name: "name", email: "email", password: "password", employee_id: "employeeId" } as const;
+
+const employeeLabel = (e: Employee) => `${e.name} — ${e.positionName} • ${e.departmentName} • ${e.areaName}`;
 
 function getRoleBadgeClass(tone: AppRole["tone"]): string {
   switch (tone) {
@@ -370,7 +43,18 @@ function getRoleBadgeClass(tone: AppRole["tone"]): string {
 }
 
 export default function PenggunaPage() {
-  const { users, currentUser, employees } = usePerforma();
+  const { currentUser, showToast } = usePerforma();
+  const { employees } = useOrgData();
+  const usersQ = useUsers();
+  const rolesQ = useRoles();
+  const permissionsQ = usePermissions();
+  const { create, update, remove } = useUserActions();
+
+  const users = usersQ.data ?? NO_USERS;
+  const roles = rolesQ.data ?? NO_ROLES;
+  const accessPermissions = permissionsQ.data ?? NO_PERMISSIONS;
+  const saving = create.isPending || update.isPending;
+  const loadError = usersQ.error ?? rolesQ.error ?? permissionsQ.error;
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -378,11 +62,11 @@ export default function PenggunaPage() {
   const [page, setPage] = useState(1);
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const menuContainerRef = useRef<HTMLDivElement>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 
   // Drawer state
   const [drawerMode, setDrawerMode] = useState<"create" | "edit" | null>(null);
-  const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
+  const [editingUser, setEditingUser] = useState<SystemUser | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -405,16 +89,14 @@ export default function PenggunaPage() {
     password?: string;
     passwordConfirm?: string;
     employeeId?: string;
+    form?: string;
   }>({});
 
   // Delete confirmation dialog state
-  const [deletingUser, setDeletingUser] = useState<UserAccount | null>(null);
+  const [deletingUser, setDeletingUser] = useState<SystemUser | null>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
-        setOpenMenuId(null);
-      }
       if (empComboRef.current && !empComboRef.current.contains(e.target as Node)) {
         setEmpDropdownOpen(false);
       }
@@ -457,12 +139,12 @@ export default function PenggunaPage() {
       if (roleFilter !== "all" && roleFilter !== "__none__" && !userRoles.includes(roleFilter)) {
         return false;
       }
-      const hasEmployee = Boolean(u.employeeId && employeeMap.has(u.employeeId));
+      const hasEmployee = Boolean(u.employeeId);
       if (linkFilter === "linked" && !hasEmployee) return false;
       if (linkFilter === "unlinked" && hasEmployee) return false;
       return true;
     });
-  }, [users, search, roleFilter, linkFilter, employeeMap]);
+  }, [users, search, roleFilter, linkFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -505,7 +187,7 @@ export default function PenggunaPage() {
     setDrawerMode("create");
   };
 
-  const openEditDrawer = (user: UserAccount) => {
+  const openEditDrawer = (user: SystemUser) => {
     setOpenMenuId(null);
     setEditingUser(user);
     setName(user.name);
@@ -514,9 +196,8 @@ export default function PenggunaPage() {
     setPasswordConfirm("");
     setShowPassword(false);
     setShowConfirmPassword(false);
-    const linked = user.employeeId ? employeeMap.get(user.employeeId) : undefined;
-    setLinkedEmployeeId(linked ? linked.id : null);
-    setEmpSearch(linked ? `${linked.name} — ${linked.positionName} • ${linked.departmentName} • ${linked.areaName}` : "");
+    setLinkedEmployeeId(user.employeeId);
+    setEmpSearch("");
     setEmpDropdownOpen(false);
     setSelectedRoles(user.roles ? [...user.roles] : []);
     setDirectPermissions(user.directPermissions ? [...user.directPermissions] : []);
@@ -542,7 +223,7 @@ export default function PenggunaPage() {
 
   const handleSelectEmployee = (emp: Employee) => {
     setLinkedEmployeeId(emp.id);
-    setEmpSearch(`${emp.name} — ${emp.positionName} • ${emp.departmentName} • ${emp.areaName}`);
+    setEmpSearch("");
     setEmpDropdownOpen(false);
     if (isEmployeeTakenByOther(emp.id)) {
       setErrors((prev) => ({
@@ -560,8 +241,9 @@ export default function PenggunaPage() {
     setErrors((prev) => ({ ...prev, employeeId: undefined }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const nextErrors: typeof errors = {};
 
     if (!name.trim()) {
@@ -576,7 +258,7 @@ export default function PenggunaPage() {
       if (password.length < 8) {
         nextErrors.password = "Kata sandi minimal 8 karakter.";
       }
-      if (passwordConfirm && passwordConfirm !== password) {
+      if (passwordConfirm !== password) {
         nextErrors.passwordConfirm = "Konfirmasi kata sandi tidak cocok.";
       }
     } else if (drawerMode === "edit" && password) {
@@ -597,46 +279,47 @@ export default function PenggunaPage() {
       return;
     }
 
-    if (drawerMode === "create") {
-      const res = createUser({
-        name: name.trim(),
-        email: emailTrimmed,
-        password,
-        employeeId: linkedEmployeeId,
-        roles: selectedRoles,
-        directPermissions,
-        emailVerified: false,
-      });
-      if (!res.ok) {
-        setErrors({
-          [res.field || "email"]: res.error || "Gagal menambahkan pengguna.",
-        });
-        return;
+    const input: UserInput = {
+      name: name.trim(),
+      email: emailTrimmed,
+      password: password || undefined,
+      employeeId: linkedEmployeeId,
+      // jangan kirim role bila daftarnya gagal dimuat, supaya role lama tidak terhapus
+      roleIds: rolesQ.data ? roles.filter((r) => selectedRoles.includes(r.name)).map((r) => r.id) : undefined,
+      directPermissions,
+    };
+
+    try {
+      if (drawerMode === "create") {
+        await create.mutateAsync(input);
+        showToast(`Pengguna "${input.name}" berhasil ditambahkan.`);
+      } else if (editingUser) {
+        await update.mutateAsync({ id: editingUser.id, input });
+        showToast(`Pengguna "${input.name}" berhasil diperbarui.`);
       }
       closeDrawer();
-    } else if (drawerMode === "edit" && editingUser) {
-      const res = updateUser(editingUser.id, {
-        name: name.trim(),
-        email: emailTrimmed,
-        password: password || undefined,
-        employeeId: linkedEmployeeId,
-        roles: selectedRoles,
-        directPermissions,
-      });
-      if (!res.ok) {
-        setErrors({
-          [res.field || "email"]: res.error || "Gagal menyimpan perubahan.",
+    } catch (err) {
+      const fields: typeof errors = {};
+      if (err instanceof ApiError && err.errors) {
+        Object.entries(SERVER_FIELDS).forEach(([server, field]) => {
+          const message = err.errors?.[server]?.[0];
+          if (message) fields[field] = message;
         });
-        return;
       }
-      closeDrawer();
+      setErrors(Object.keys(fields).length > 0 ? fields : { form: errorMessage(err, "Gagal menyimpan pengguna.") });
     }
   };
 
-  const handleConfirmDelete = () => {
-    if (!deletingUser) return;
-    deleteUser(deletingUser.id);
+  const handleConfirmDelete = async () => {
+    const user = deletingUser;
+    if (!user) return;
     setDeletingUser(null);
+    try {
+      await remove.mutateAsync(user.id);
+      showToast(`Pengguna "${user.name}" telah dihapus.`);
+    } catch (err) {
+      showToast(errorMessage(err, "Pengguna tidak bisa dihapus."), "error");
+    }
   };
 
   const rangeStart = filteredUsers.length === 0 ? 0 : startIndex + 1;
@@ -679,6 +362,12 @@ export default function PenggunaPage() {
             <span>Pengguna Baru</span>
           </button>
         </header>
+
+        {loadError && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat data: {errorMessage(loadError)}
+          </div>
+        )}
 
         {/* Filter Bar */}
         <section className="bg-surface border border-border rounded-xl p-3.5 sm:p-4 card-shadow grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -729,7 +418,7 @@ export default function PenggunaPage() {
         </section>
 
         {/* Data Container */}
-        <section ref={menuContainerRef} className="bg-surface border border-border rounded-xl card-shadow overflow-hidden">
+        <section className="bg-surface border border-border rounded-xl card-shadow overflow-hidden">
           {/* Desktop Table */}
           <div className="hidden md:block w-full overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -759,7 +448,7 @@ export default function PenggunaPage() {
                 {paginatedUsers.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-5 py-12 text-center text-[14px] text-on-surface-muted">
-                      Tidak ada pengguna yang cocok dengan filter.
+                      {usersQ.isPending ? "Memuat data..." : "Tidak ada pengguna yang cocok dengan filter."}
                     </td>
                   </tr>
                 ) : (
@@ -774,7 +463,7 @@ export default function PenggunaPage() {
                       <tr key={user.id} className={`transition-colors ${isDeletingRow ? "bg-danger-soft/30" : isEditingRow ? "bg-primary-soft/40" : "hover:bg-surface-subtle"}`}>
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3 min-w-50">
-                            <AvatarCircle initials={user.initials} tone={user.avatarTone} size="md" />
+                            <AvatarCircle initials={user.initials} tone="primary" size="md" />
                             <div className="flex flex-col min-w-0">
                               <span className="text-[14px] font-medium text-on-surface truncate">{user.name}</span>
                               <span className="text-[12px] text-on-surface-muted truncate">{user.email}</span>
@@ -806,10 +495,13 @@ export default function PenggunaPage() {
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{user.createdAt || "—"}</td>
-                        <td className="px-5 py-3.5 text-right relative">
+                        <td className="px-5 py-3.5 text-right">
                           <button
                             type="button"
-                            onClick={() => setOpenMenuId(isMenuOpen ? null : user.id)}
+                            onClick={(e) => {
+                              setMenuAnchor(e.currentTarget);
+                              setOpenMenuId(isMenuOpen ? null : user.id);
+                            }}
                             aria-label={`Menu aksi ${user.name}`}
                             aria-expanded={isMenuOpen}
                             className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
@@ -825,54 +517,45 @@ export default function PenggunaPage() {
                             <MoreVertical className="w-4.5 h-4.5" />
                           </button>
 
-                          <AnimatePresence>
-                            {isMenuOpen && (
-                              <motion.div
-                                role="menu"
-                                initial={{ opacity: 0, y: -4, scale: 0.98 }}
-                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                exit={{ opacity: 0, y: -4, scale: 0.98 }}
-                                transition={{ duration: 0.14 }}
-                                className="absolute right-5 top-12 z-20 w-48 bg-surface border border-border rounded-lg shadow-lg py-1 text-left"
-                              >
-                                <button type="button" role="menuitem" onClick={() => openEditDrawer(user)} className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface hover:bg-surface-subtle flex items-center gap-2">
-                                  <Pencil className="w-4 h-4 text-on-surface-muted" />
-                                  <span>Ubah</span>
-                                </button>
-                                {isSelf ? (
-                                  <div>
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      disabled
-                                      aria-disabled="true"
-                                      title="Anda tidak bisa menghapus akun sendiri"
-                                      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface-muted opacity-50 cursor-not-allowed flex items-center gap-2"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                      <span>Hapus</span>
-                                    </button>
-                                    <div role="tooltip" className="mt-0.5 mx-2 mb-1 px-2.5 py-1.5 rounded-md bg-on-surface text-surface text-[11px] leading-4">
-                                      Anda tidak bisa menghapus akun sendiri
-                                    </div>
-                                  </div>
-                                ) : (
+                          {isMenuOpen && (
+                            <FloatingMenu anchor={menuAnchor} onClose={() => setOpenMenuId(null)}>
+                              <button type="button" role="menuitem" onClick={() => openEditDrawer(user)} className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface hover:bg-surface-subtle flex items-center gap-2">
+                                <Pencil className="w-4 h-4 text-on-surface-muted" />
+                                <span>Ubah</span>
+                              </button>
+                              {isSelf ? (
+                                <div>
                                   <button
                                     type="button"
                                     role="menuitem"
-                                    onClick={() => {
-                                      setOpenMenuId(null);
-                                      setDeletingUser(user);
-                                    }}
-                                    className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft/50 flex items-center gap-2"
+                                    disabled
+                                    aria-disabled="true"
+                                    title="Anda tidak bisa menghapus akun sendiri"
+                                    className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface-muted opacity-50 cursor-not-allowed flex items-center gap-2"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                     <span>Hapus</span>
                                   </button>
-                                )}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
+                                  <div role="tooltip" className="mt-0.5 mx-2 mb-1 px-2.5 py-1.5 rounded-md bg-on-surface text-surface text-[11px] leading-4">
+                                    Anda tidak bisa menghapus akun sendiri
+                                  </div>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    setDeletingUser(user);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft/50 flex items-center gap-2"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                  <span>Hapus</span>
+                                </button>
+                              )}
+                            </FloatingMenu>
+                          )}
                         </td>
                       </tr>
                     );
@@ -885,7 +568,7 @@ export default function PenggunaPage() {
           {/* Mobile Card List */}
           <div className="md:hidden divide-y divide-border">
             {paginatedUsers.length === 0 ? (
-              <div className="px-4 py-10 text-center text-[14px] text-on-surface-muted">Tidak ada pengguna yang cocok dengan filter.</div>
+              <div className="px-4 py-10 text-center text-[14px] text-on-surface-muted">{usersQ.isPending ? "Memuat data..." : "Tidak ada pengguna yang cocok dengan filter."}</div>
             ) : (
               paginatedUsers.map((user) => {
                 const linkedEmp = user.employeeId ? employeeMap.get(user.employeeId) : undefined;
@@ -897,7 +580,7 @@ export default function PenggunaPage() {
                   <article key={user.id} className={`p-4 flex flex-col gap-3 transition-colors ${isDeletingRow ? "bg-danger-soft/30" : isEditingRow ? "bg-primary-soft/40" : ""}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3 min-w-0">
-                        <AvatarCircle initials={user.initials} tone={user.avatarTone} size="md" />
+                        <AvatarCircle initials={user.initials} tone="primary" size="md" />
                         <div className="flex flex-col min-w-0">
                           <span className="text-[14px] font-medium text-on-surface truncate">{user.name}</span>
                           <span className="text-[12px] text-on-surface-muted truncate">{user.email}</span>
@@ -1016,13 +699,24 @@ export default function PenggunaPage() {
             <button type="button" onClick={closeDrawer} className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-surface-subtle text-[14px] font-medium text-on-surface transition-colors">
               Batal
             </button>
-            <button type="submit" form="user-form" className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-[14px] font-medium text-on-primary transition-colors">
-              Simpan
+            <button
+              type="submit"
+              form="user-form"
+              disabled={saving || rolesQ.isPending}
+              className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-[14px] font-medium text-on-primary transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {saving ? "Menyimpan..." : "Simpan"}
             </button>
           </>
         }
       >
         <form id="user-form" noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+          {errors.form && (
+            <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+              {errors.form}
+            </div>
+          )}
+
           {/* Section 1: Akun */}
           <section className="flex flex-col gap-4">
             <h3 className="text-[14px] font-semibold text-on-surface">Akun</h3>
@@ -1158,12 +852,12 @@ export default function PenggunaPage() {
                 <input
                   id="linked-employee"
                   type="text"
-                  value={empSearch}
+                  value={selectedEmployee ? employeeLabel(selectedEmployee) : empSearch}
                   onFocus={() => setEmpDropdownOpen(true)}
                   onChange={(e) => {
                     setEmpSearch(e.target.value);
                     setEmpDropdownOpen(true);
-                    if (selectedEmployee) {
+                    if (linkedEmployeeId) {
                       setLinkedEmployeeId(null);
                       setErrors((prev) => ({ ...prev, employeeId: undefined }));
                     }
@@ -1327,7 +1021,7 @@ export default function PenggunaPage() {
                     Hapus pengguna?
                   </h2>
                   <p id="delete-user-desc" className="text-[14px] text-on-surface-subtle leading-5">
-                    Akun tidak bisa masuk lagi. Data penilaian yang pernah dibuat tetap tersimpan.
+                    Akun tidak bisa masuk lagi. Pengguna yang sudah tercatat pada penilaian tidak bisa dihapus.
                   </p>
                   <p className="text-[12px] text-on-surface-muted mt-0.5">
                     {deletingUser.name} ({deletingUser.email})

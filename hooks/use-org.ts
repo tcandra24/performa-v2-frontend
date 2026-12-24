@@ -9,7 +9,7 @@ import { usePerforma } from "@/context/PerformaContext";
 import { areaHooks, companyHooks, departmentHooks, positionHooks } from "@/hooks/use-master";
 import { errorMessage } from "@/lib/errors";
 import { qk } from "@/lib/query-keys";
-import type { EmployeePlacement, PlacementType } from "@/lib/types";
+import type { EmployeePlacement, EmploymentType, PlacementType } from "@/lib/types";
 
 export interface ActionResult {
   ok: boolean;
@@ -20,6 +20,7 @@ export interface EmployeeProfileInput {
   active: boolean;
   nik?: string;
   email?: string;
+  employmentType?: EmploymentType;
 }
 
 // ---------------------------------------------------------------- data
@@ -127,7 +128,7 @@ export function useOrgActions() {
     }
   };
 
-  const createEmployeeWithPlacement = (input: { name: string; orgNodeId: string; startDate: string; active: boolean; nik?: string; email?: string }) => {
+  const createEmployeeWithPlacement = (input: { name: string; orgNodeId: string; startDate: string; active: boolean; nik?: string; email?: string; employmentType?: EmploymentType }) => {
     const name = input.name.trim();
     if (!name) return Promise.resolve<ActionResult>({ ok: false, error: "Nama lengkap wajib diisi." });
     if (!input.orgNodeId) return Promise.resolve<ActionResult>({ ok: false, error: "Posisi pada struktur wajib dipilih." });
@@ -142,6 +143,7 @@ export function useOrgActions() {
           is_active: input.active,
           nik: input.nik?.trim() || null,
           email: input.email?.trim() || null,
+          employment_type: input.employmentType || null,
         },
       });
       await refresh();
@@ -159,6 +161,7 @@ export function useOrgActions() {
           is_active: input.active,
           ...(input.nik !== undefined && { nik: input.nik.trim() || null }),
           ...(input.email !== undefined && { email: input.email.trim() || null }),
+          ...(input.employmentType !== undefined && { employment_type: input.employmentType || null }),
         },
       });
       await refresh();

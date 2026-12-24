@@ -1,4 +1,4 @@
-import type { Employee, EmployeePlacement, OrgNode } from "@/lib/types";
+import type { Employee, EmployeePlacement, OrgNode, EmploymentType } from "@/lib/types";
 import type { ApiMaster } from "@/lib/api/master";
 
 // ---------- Bentuk respons backend ----------
@@ -23,6 +23,7 @@ export interface ApiEmployee {
   name: string;
   nik: string | null;
   email: string | null;
+  employment_type: EmploymentType;
   is_active: boolean;
   company_id: string;
   branch_id: string;
@@ -96,6 +97,7 @@ export const mapEmployee = (e: ApiEmployee, managerId: string | null): Employee 
   name: e.name,
   initials: initialsOf(e.name),
   email: e.email ?? "",
+  employmentType: e.employment_type ?? "",
   positionId: e.position_id,
   positionName: e.position?.level || e.position?.name || "",
   departmentId: e.department_id,

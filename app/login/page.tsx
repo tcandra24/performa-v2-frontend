@@ -21,7 +21,7 @@ export default function LoginPage() {
     loginMut.mutate(
       { email, password },
       {
-        onSuccess: () => router.push("/"),
+        onSuccess: () => router.push("/home"),
         onError: (err) => setErrorMsg(err.message || "Tidak dapat terhubung ke server."),
       },
     );
