@@ -550,7 +550,7 @@ function DetailKaryawanInner() {
                   {employeeAssessments.map((asmt) => (
                     <div key={asmt.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-col gap-0.5">
-                        <Link href={`/penilaian/${asmt.id}`} className="text-[14px] font-semibold text-on-surface hover:text-primary">
+                        <Link href={`/assessment/${asmt.id}`} className="text-[14px] font-semibold text-on-surface hover:text-primary">
                           {asmt.periodLabel}
                         </Link>
                         <span className="text-[12px] text-on-surface-muted">
@@ -581,15 +581,8 @@ function DetailKaryawanInner() {
 
 export default function DetailKaryawanPage() {
   return (
-    <Suspense
-      fallback={
-        <AppShell breadcrumbs={[{ label: "Karyawan", href: "/master/employees" }, { label: "Memuat..." }]}>
-          <main className="flex-1 p-4 sm:p-6 lg:p-8">
-            <div className="h-32 rounded-md bg-surface border border-border animate-pulse" />
-          </main>
-        </AppShell>
-      }
-    >
+    // fallback tidak boleh memakai AppShell: AppShell membaca usePathname, yang di rute dinamis baru ada saat request
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <DetailKaryawanInner />
     </Suspense>
   );

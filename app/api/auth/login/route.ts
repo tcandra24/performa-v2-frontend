@@ -7,8 +7,8 @@ export async function POST(req: NextRequest) {
   }
 
   // hanya teruskan field yang dikenal, jangan percaya body mentah dari browser
-  const { email, password } = (await req.json().catch(() => ({}))) as {
-    email?: string;
+  const { login, password } = (await req.json().catch(() => ({}))) as {
+    login?: string;
     password?: string;
   };
 
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     upstream = await fetch(`${apiBase()}/auth/login`, {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, device_name: "web-bff" }),
+      body: JSON.stringify({ login, password, device_name: "web-bff" }),
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });

@@ -13,10 +13,10 @@ export interface ApiUser {
 
 export const authApi = {
   // login & logout lewat handler Next (mengatur cookie httpOnly); token tidak dikembalikan ke browser
-  login: (email: string, password: string) =>
+  login: (login: string, password: string) =>
     bffApi<{ user: ApiUser }>("/auth/login", {
       method: "POST",
-      body: { email, password },
+      body: { login, password },
       silent401: true,
     }),
   logout: () => bffApi("/auth/logout", { method: "POST", silent401: true }),

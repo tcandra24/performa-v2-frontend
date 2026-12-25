@@ -88,6 +88,8 @@ function employeeOf(a: ApiAssessmentItem): Employee {
     name,
     initials: initialsOf(name),
     email: "",
+    // tidak ikut di snapshot penilaian, sama seperti nik dan email
+    employmentType: "" as Employee["employmentType"],
     positionId: a.position?.id ?? "",
     positionName: a.position?.level || a.position?.name || "",
     departmentId: a.department?.id ?? "",
@@ -268,6 +270,8 @@ export function mapAssessable(a: ApiAssessable): AssessableEmployee {
     name: a.name,
     initials: initialsOf(a.name),
     email: "",
+    // tidak ikut di snapshot penilaian, sama seperti nik dan email
+    employmentType: "" as Employee["employmentType"],
     positionId: a.position?.id ?? "",
     positionName: a.position?.level || a.position?.name || "",
     departmentId: a.department?.id ?? "",

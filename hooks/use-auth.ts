@@ -31,8 +31,8 @@ export function useAuth() {
 
 export function useLogin() {
   const qc = useQueryClient();
-  return useMutation<{ user: ApiUser }, ApiError, { email: string; password: string }>({
-    mutationFn: ({ email, password }) => authApi.login(email.trim(), password),
+  return useMutation<{ user: ApiUser }, ApiError, { login: string; password: string }>({
+    mutationFn: ({ login, password }) => authApi.login(login.trim(), password),
     onSuccess: ({ user }) => {
       qc.setQueryData(qk.me, user); // cookie sudah di-set server; cache langsung terisi
     },

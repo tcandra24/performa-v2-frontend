@@ -771,7 +771,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                         type="button"
                         onClick={() => {
                           setNotifOpen(false);
-                          if (n.assessmentId) router.push(`/penilaian/${n.assessmentId}`);
+                          if (n.assessmentId) router.push(`/assessment/${n.assessmentId}`);
                         }}
                         className={`w-full px-4 py-3 text-left hover:bg-surface-subtle transition-colors flex flex-col gap-1 ${n.read ? "opacity-75" : "bg-primary-soft/20"}`}
                       >

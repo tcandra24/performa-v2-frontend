@@ -10,7 +10,7 @@ export default function LoginPage() {
   const router = useRouter();
   const loginMut = useLogin();
 
-  const [email, setEmail] = useState("");
+  const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -19,9 +19,9 @@ export default function LoginPage() {
     e.preventDefault();
     setErrorMsg(null);
     loginMut.mutate(
-      { email, password },
+      { login, password },
       {
-        onSuccess: () => router.push("/home"),
+        onSuccess: () => router.push("/"),
         onError: (err) => setErrorMsg(err.message || "Tidak dapat terhubung ke server."),
       },
     );
@@ -99,18 +99,20 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-5">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="login-email" className="text-[12px] font-medium text-on-surface">
-                  Email
+                <label htmlFor="login-id" className="text-[12px] font-medium text-on-surface">
+                  Email atau NIK
                 </label>
                 <input
-                  id="login-email"
-                  type="email"
-                  value={email}
+                  id="login-id"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  value={login}
                   onChange={(e) => {
-                    setEmail(e.target.value);
+                    setLogin(e.target.value);
                     if (errorMsg) setErrorMsg(null);
                   }}
-                  placeholder="nama@perusahaan.co.id"
+                  placeholder="nama@perusahaan.co.id atau NIK"
                   required
                   className={`w-full px-3.5 py-2.5 rounded-lg border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:ring-2 ${
                     errorMsg ? "border-danger focus:border-danger focus:ring-danger/20" : "border-border focus:border-primary focus:ring-primary/20"

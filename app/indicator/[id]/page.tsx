@@ -1,7 +1,7 @@
 "use client";
 
 import { Can } from "@/components/Can";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Clock, Lock, LockOpen, Plus, XCircle } from "lucide-react";
@@ -22,7 +22,7 @@ const SCORE_PILL_COLOR: Record<ScoreColorToken, string> = {
   "score-5": "bg-score-5 text-on-surface",
 };
 
-export default function IndikatorDetailPage() {
+function IndikatorDetailPageContent() {
   const params = useParams<{ id: string }>();
   const { template, templates, isPending, notFound, error } = useIndicatorTemplate(params.id);
 
@@ -912,5 +912,14 @@ function IndikatorDetailView({ template, templates }: { template: KpiTemplate; t
       {/* Wide Right-Side Sheet (720px): Aturan Skor */}
       <ScoreRulesDrawer item={activeScoreRuleItem} open={Boolean(activeScoreRuleItem)} onClose={() => setScoreRuleItemId(null)} onSave={handleSaveScoreRules} />
     </AppShell>
+  );
+}
+
+// useParams/useSearchParams hanya tersedia saat request, jadi wajib di dalam Suspense (cacheComponents)
+export default function IndikatorDetailPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <IndikatorDetailPageContent />
+    </Suspense>
   );
 }

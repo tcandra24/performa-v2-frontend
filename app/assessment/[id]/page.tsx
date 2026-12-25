@@ -1,7 +1,7 @@
 "use client";
 
 import { Can } from "@/components/Can";
-import React, { useMemo, useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AlertTriangle, BadgeCheck, Calendar, CheckCircle2, ChevronDown, Download, History, Pencil, XCircle } from "lucide-react";
@@ -14,7 +14,7 @@ import { formatIndoNumber, getScoreColorClass } from "@/lib/kpi-calc";
 import { previewIndicator, previewTotal } from "@/lib/score-preview";
 import type { Assessment, AssessmentIndicatorScore, Employee } from "@/lib/types";
 
-export default function AssessmentDetailPage() {
+function AssessmentDetailPageContent() {
   const params = useParams<{ id: string }>();
   const { data: assessment, isPending, error, notFound } = useAssessment(params.id);
   const employee = assessment?.employee;
@@ -647,5 +647,14 @@ function AssessmentDetailView({ assessment, employee, revising, onRevisingChange
         }}
       />
     </AppShell>
+  );
+}
+
+// useParams/useSearchParams hanya tersedia saat request, jadi wajib di dalam Suspense (cacheComponents)
+export default function AssessmentDetailPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <AssessmentDetailPageContent />
+    </Suspense>
   );
 }
