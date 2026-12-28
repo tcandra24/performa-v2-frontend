@@ -9,14 +9,13 @@ import { AppShell } from "@/components/AppShell";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { RightDrawer } from "@/components/RightDrawer";
 import { usePerforma } from "@/context/PerformaContext";
-import { usePermissions, useRoleActions, useRoles, useUsers } from "@/hooks/use-users";
+import { usePermissions, useRoleActions, useRoles } from "@/hooks/use-users";
 import { ApiError } from "@/lib/api";
-import type { AccessPermission, AppRole, SystemUser } from "@/lib/api/users";
+import type { AccessPermission, AppRole } from "@/lib/api/users";
 import { errorMessage } from "@/lib/errors";
 import { getPermissionDescription, groupPermissions, isLockedPermission, PROTECTED_ROLE, ROLE_BADGE_CLASS, ROLE_BAR_CLASS } from "@/lib/permissions";
 
 const NO_ROLES: AppRole[] = [];
-const NO_USERS: SystemUser[] = [];
 const NO_PERMISSIONS: AccessPermission[] = [];
 
 const HEADERS = ["Role", "Guard", "Jumlah izin", "Jumlah pengguna", "Dibuat"];
@@ -35,21 +34,21 @@ function GroupCheckbox({ checked, indeterminate, onChange, label }: { checked: b
   return <input ref={ref} type="checkbox" checked={checked} onChange={onChange} onClick={(e) => e.stopPropagation()} aria-label={label} className="rounded border-border text-primary focus:ring-primary/30 cursor-pointer" />;
 }
 
-function UserStack({ users }: { users: SystemUser[] }) {
-  if (users.length === 0) return <span className="text-[13px] text-on-surface-muted tabular-nums">0 pengguna</span>;
-  const extra = users.length - 3;
+function UserStack({ role }: { role: AppRole }) {
+  if (role.userCount === 0) return <span className="text-[13px] text-on-surface-muted tabular-nums">0 pengguna</span>;
+  const extra = role.userCount - role.userPreview.length;
   const circle = "w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold border-2 border-surface shrink-0";
   return (
     <div className="flex items-center gap-2.5">
       <div className="flex -space-x-2">
-        {users.slice(0, 3).map((u) => (
+        {role.userPreview.map((u) => (
           <span key={u.id} title={u.name} className={`${circle} bg-primary-soft text-on-primary-soft`}>
             {u.initials}
           </span>
         ))}
         {extra > 0 && <span className={`${circle} bg-surface-muted text-on-surface-subtle tabular-nums`}>+{extra}</span>}
       </div>
-      <span className="text-[14px] text-on-surface tabular-nums whitespace-nowrap">{users.length} pengguna</span>
+      <span className="text-[14px] text-on-surface tabular-nums whitespace-nowrap">{role.userCount} pengguna</span>
     </div>
   );
 }
@@ -57,15 +56,13 @@ function UserStack({ users }: { users: SystemUser[] }) {
 export default function RolePage() {
   const { showToast } = usePerforma();
   const rolesQ = useRoles();
-  const usersQ = useUsers();
   const permissionsQ = usePermissions();
   const { create, update, remove } = useRoleActions();
 
   const roles = rolesQ.data ?? NO_ROLES;
-  const users = usersQ.data ?? NO_USERS;
   const accessPermissions = permissionsQ.data ?? NO_PERMISSIONS;
   const saving = create.isPending || update.isPending;
-  const loadError = rolesQ.error ?? permissionsQ.error ?? usersQ.error;
+  const loadError = rolesQ.error ?? permissionsQ.error;
 
   const [search, setSearch] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -92,12 +89,11 @@ export default function RolePage() {
   }, [roles, search]);
   const groupedPermissions = useMemo(() => groupPermissions(accessPermissions, permSearch), [accessPermissions, permSearch]);
 
-  const usersOf = (name: string) => users.filter((u) => u.roles.includes(name));
   const totalPerms = Math.max(1, accessPermissions.length);
   const percent = (role: AppRole) => Math.min(100, Math.round((role.permissionNames.length / totalPerms) * 100));
   const locked = (perm: string) => isLockedPermission(editingRole?.name ?? "", perm);
-  const editingUserCount = editingRole ? usersOf(editingRole.name).length : 0;
-  const deletingUserCount = deletingRole ? usersOf(deletingRole.name).length : 0;
+  const editingUserCount = editingRole?.userCount ?? 0;
+  const deletingUserCount = deletingRole?.userCount ?? 0;
   const emptyMessage = rolesQ.isPending ? "Memuat data..." : "Tidak ada role yang cocok dengan pencarian.";
 
   const openDrawer = (role: AppRole | null) => {
@@ -248,7 +244,7 @@ export default function RolePage() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5">
-                        <UserStack users={usersOf(role.name)} />
+                        <UserStack role={role} />
                       </td>
                       <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{role.createdAt || "—"}</td>
                       <td className="px-5 py-3.5 text-right">
@@ -332,7 +328,7 @@ export default function RolePage() {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <span className={MOBILE_LABEL}>Jumlah pengguna</span>
-                      <UserStack users={usersOf(role.name)} />
+                      <UserStack role={role} />
                     </div>
                   </div>
                 </article>

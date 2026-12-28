@@ -35,6 +35,8 @@ export interface AppRole {
   guard: string;
   permissionNames: string[];
   createdAt?: string;
+  userCount: number;
+  userPreview: { id: string; name: string; initials: string }[];
 }
 
 export interface ApiRole {
@@ -43,6 +45,8 @@ export interface ApiRole {
   guard_name: string;
   created_at?: string;
   permissions?: { name: string }[];
+  users_count?: number;
+  users_preview?: { id: string; name: string }[];
 }
 
 export interface RoleInput {
@@ -104,6 +108,8 @@ export const mapRole = (r: ApiRole): AppRole => ({
   guard: r.guard_name,
   permissionNames: (r.permissions ?? []).map((p) => p.name),
   createdAt: formatIsoTimestamp(r.created_at),
+  userCount: r.users_count ?? 0,
+  userPreview: (r.users_preview ?? []).map((u) => ({ ...u, initials: initialsOf(u.name) })),
 });
 
 export const toRoleBody = (i: RoleInput) => ({ name: i.name, permissions: i.permissionNames });

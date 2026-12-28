@@ -3,12 +3,11 @@
 import { MasterDataCrud } from "@/components/MasterDataCrud";
 import { usePerforma } from "@/context/PerformaContext";
 import { unitHooks } from "@/hooks/use-master";
-import { errorMessage } from "@/lib/errors";
+import { mapUnit } from "@/lib/api/master";
 import type { Unit } from "@/lib/types";
 
 export default function MasterSatuanPage() {
   const { showToast } = usePerforma();
-  const list = unitHooks.useList();
   const create = unitHooks.useCreate();
   const update = unitHooks.useUpdate();
   const remove = unitHooks.useDelete();
@@ -25,9 +24,8 @@ export default function MasterSatuanPage() {
       activeHelperText="Satuan dapat dipilih pada butir indikator KPI"
       createDescription="Tambahkan satuan pengukuran indikator KPI baru."
       editDescription="Perbarui nama atau status satuan."
-      items={list.data ?? []}
-      loading={list.isPending}
-      errorMessage={list.isError ? errorMessage(list.error) : null}
+      resource="units"
+      mapItem={mapUnit}
       getInitialExtra={(unit) => ({
         symbol: unit?.symbol || "",
         type: unit?.type || "unit_direct",

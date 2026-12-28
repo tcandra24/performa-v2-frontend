@@ -3,14 +3,13 @@
 import { MasterDataCrud } from "@/components/MasterDataCrud";
 import { usePerforma } from "@/context/PerformaContext";
 import { positionHooks } from "@/hooks/use-master";
-import { errorMessage } from "@/lib/errors";
+import { mapPosition } from "@/lib/api/master";
 import type { Position } from "@/lib/types";
 
 const LEVELS = ["Staf", "Analis", "Supervisor", "Manager", "Direktur"];
 
 export default function MasterJabatanPage() {
   const { showToast } = usePerforma();
-  const list = positionHooks.useList();
   const create = positionHooks.useCreate();
   const update = positionHooks.useUpdate();
   const remove = positionHooks.useDelete();
@@ -27,9 +26,8 @@ export default function MasterJabatanPage() {
       activeHelperText="Jabatan dapat dipilih pada struktur dan indikator"
       createDescription="Tambahkan jabatan baru ke dalam organisasi."
       editDescription="Perbarui nama, jenjang, atau status jabatan."
-      items={list.data ?? []}
-      loading={list.isPending}
-      errorMessage={list.isError ? errorMessage(list.error) : null}
+      resource="positions"
+      mapItem={mapPosition}
       getInitialExtra={(pos) => ({ level: pos?.level || "Staf" })}
       renderExtraFields={(extra, setExtra) => {
         const current = extra.level || "Staf";

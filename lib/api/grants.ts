@@ -12,6 +12,8 @@ export interface ApiGrant {
   valid_to: string | null;
   is_active: boolean;
   note: string | null;
+  assessor_employee?: { id: string; name: string; position: string | null; department: string | null } | null;
+  assessor_node?: { id: string; name: string | null; branch_id: string | null; position?: { name: string } | null } | null;
 }
 
 export interface ApiCompanySetting {

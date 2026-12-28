@@ -6,6 +6,8 @@ import { AlertCircle, Check, Eye, EyeOff } from "lucide-react";
 import { useLogin } from "@/hooks/use-auth";
 import Image from "next/image";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
+
 export default function LoginPage() {
   const router = useRouter();
   const loginMut = useLogin();
@@ -82,7 +84,10 @@ export default function LoginPage() {
       </section>
 
       {/* Right Half: Login Card */}
-      <section className="bg-surface flex items-center justify-center p-4 sm:p-8 lg:p-16">
+      <section className="relative bg-surface flex items-center justify-center p-4 sm:p-8 lg:p-16">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-105 flex flex-col gap-5">
           <div className="bg-surface border border-border rounded-xl p-5 sm:p-8 card-shadow flex flex-col gap-6">
             <header className="flex flex-col gap-1.5">

@@ -1,12 +1,18 @@
 "use client";
 
+import { areaHooks, companyHooks, departmentHooks, positionHooks } from "@/hooks/use-master";
+import { useDebounced } from "@/hooks/use-debounced";
+import { usePaginated } from "@/hooks/use-paginated";
+import { initialsOf } from "@/lib/api/auth";
+import { mapGrant, type ApiGrant } from "@/lib/api/grants";
+import { pageWindow } from "@/lib/pagination";
 import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Ban, Check, CheckCircle2, ChevronDown, Info, Network, Plus, Search, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
-import { NO_GRANTS, useAssessorGrants, useCompanyLevelLimits, useGrantActions } from "@/hooks/use-grants";
+import { useCompanyLevelLimits, useGrantActions } from "@/hooks/use-grants";
 import type { ActionResult } from "@/hooks/use-org";
 import { useOrgData } from "@/hooks/use-org";
 import { formatIsoDateToIndonesian } from "@/lib/kpi-calc";
@@ -538,10 +544,32 @@ function LevelLimitDrawerForm({ company, initialLimit, onSave }: LevelLimitFormP
   );
 }
 
+const PAGE_SIZE = 10;
+const PAGE_BUTTON = "px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed";
+
 export default function IzinMenilaiPage() {
-  const { employees, orgNodes, companies, areas, departments, positions, loading, error } = useOrgData();
-  const grantsQ = useAssessorGrants();
-  const specialPermissions = grantsQ.data ?? NO_GRANTS;
+  // daftar pendek untuk label cakupan
+  const companies = companyHooks.useList().data ?? [];
+  const areas = areaHooks.useList().data ?? [];
+  const departments = departmentHooks.useList().data ?? [];
+  const positions = positionHooks.useList().data ?? [];
+
+  // daftar izin: pencarian dan paginasi dikerjakan server
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debouncedSearch = useDebounced(search.trim());
+  const params = { page, per_page: PAGE_SIZE, search: debouncedSearch || undefined };
+  const grantsQ = usePaginated<ApiGrant, ApiGrant>(["kpi", "assessor-grants", params], "/kpi/assessor-grants", params, (g) => g);
+  const rows = grantsQ.data?.rows ?? [];
+  const specialPermissions = rows.map(mapGrant);
+  const total = grantsQ.data?.total ?? 0;
+  const totalPages = grantsQ.data?.lastPage ?? 1;
+  const safePage = Math.min(page, totalPages);
+  if (grantsQ.data && !grantsQ.isPlaceholderData && page > totalPages) setPage(totalPages);
+
+  // penerima izin diambil dari baris di halaman ini, tanpa memuat seluruh karyawan
+  const employees = rows.flatMap((g) => (g.assessor_employee ? [{ id: g.assessor_employee.id, name: g.assessor_employee.name, initials: initialsOf(g.assessor_employee.name), avatarTone: "info" as const }] : []));
+  const orgNodes = rows.flatMap((g) => (g.assessor_node ? [{ id: g.assessor_node.id, title: g.assessor_node.name || g.assessor_node.position?.name || "Posisi", areaId: g.assessor_node.branch_id }] : []));
   const limitsQ = useCompanyLevelLimits(companies);
   const companyLevelLimits = limitsQ.data;
   const { createGrant, updateGrant, deleteGrant, saveLevelLimit } = useGrantActions();
@@ -591,14 +619,14 @@ export default function IzinMenilaiPage() {
   return (
     <AppShell breadcrumbs={[{ label: "Struktur Organisasi" }, { label: "Izin Menilai" }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
-        {(loading || grantsQ.isPending || limitsQ.isPending) && (
+        {(grantsQ.isPending || limitsQ.isPending) && (
           <p role="status" className="text-[13px] text-on-surface-muted">
             Memuat izin menilai...
           </p>
         )}
-        {(error || grantsQ.error || limitsQ.error) && (
+        {(grantsQ.error || limitsQ.error) && (
           <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
-            Gagal memuat data: {error ?? grantsQ.error?.message ?? limitsQ.error}
+            Gagal memuat data: {grantsQ.error?.message ?? limitsQ.error}
           </div>
         )}
 
@@ -647,182 +675,219 @@ export default function IzinMenilaiPage() {
 
         {/* Tab Panel 1: Izin Khusus */}
         {activeTab === "izin-khusus" && (
-          <section className="bg-surface border border-border rounded-xl card-shadow overflow-hidden">
-            {specialPermissions.length === 0 ? (
-              <div className="px-6 py-14 text-center flex flex-col items-center gap-3">
-                <p className="text-[15px] font-semibold text-on-surface">Belum ada izin menilai khusus</p>
-                <p className="text-[13px] text-on-surface-muted max-w-md">Tambahkan izin khusus agar HR atau posisi tertentu dapat menilai karyawan di luar jalur atasan langsung.</p>
-                <Can permission="org.manage">
-                  <button type="button" onClick={openCreateDrawer} className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-medium transition-colors">
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    <span>Izin Baru</span>
-                  </button>
-                </Can>
-              </div>
-            ) : (
-              <>
-                {/* Mobile Card List */}
-                <div className="md:hidden divide-y divide-border">
-                  {specialPermissions.map((perm) => {
-                    const emp = perm.recipientType === "karyawan" ? employees.find((e) => e.id === perm.recipientEmployeeId) : undefined;
-                    const node = perm.recipientType === "posisi" ? orgNodes.find((n) => n.id === perm.recipientOrgNodeId) : undefined;
-                    const nodeArea = node ? areas.find((a) => a.id === node.areaId) : undefined;
-
-                    const companyName = companies.find((c) => c.id === perm.companyId)?.name || "Semua perusahaan";
-                    const areaLabel = perm.areaId ? areas.find((a) => a.id === perm.areaId)?.name || "Area" : "Semua area";
-                    const deptLabel = perm.departmentId ? departments.find((d) => d.id === perm.departmentId)?.name || "Departemen" : "Semua departemen";
-                    const posLabel = perm.positionId ? positions.find((p) => p.id === perm.positionId)?.name || "Jabatan" : "Semua jabatan";
-
-                    return (
-                      <article key={perm.id} className="p-4 flex flex-col gap-3">
-                        <div className="flex items-start justify-between gap-2">
-                          {perm.recipientType === "karyawan" ? (
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <AvatarCircle initials={emp?.initials || "KR"} tone={emp?.avatarTone || "info"} size="md" />
-                              <span className="text-[14px] font-semibold text-on-surface truncate">{emp?.name || "Karyawan"}</span>
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">
-                              <Network className="w-4 h-4 shrink-0" aria-hidden="true" />
-                              <span>
-                                {node?.title || "Posisi"} • {nodeArea?.name || "Semua area"}
-                              </span>
-                            </span>
-                          )}
-                          {perm.active ? (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full bg-success-soft text-on-success-soft text-[11px] font-medium shrink-0">Aktif</span>
-                          ) : (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-medium shrink-0">Nonaktif</span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{companyName}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{areaLabel}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{deptLabel}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{posLabel}</span>
-                        </div>
-
-                        <div className="text-[12px] text-on-surface-subtle flex flex-col gap-1">
-                          <p className="tabular-nums">
-                            <span className="text-on-surface-muted">Berlaku: </span>
-                            {formatValidRange(perm.validFrom, perm.validUntil)}
-                          </p>
-                          {perm.note && <p>{perm.note}</p>}
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                          <Can permission="org.manage">
-                            <button type="button" onClick={() => openEditDrawer(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium">
-                              Ubah
-                            </button>
-                          </Can>
-                          <Can permission="org.manage">
-                            <button type="button" onClick={() => setPendingDeletePerm(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
-                              Hapus
-                            </button>
-                          </Can>
-                        </div>
-                      </article>
-                    );
-                  })}
+          <>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Cari penerima atau catatan"
+              aria-label="Cari izin menilai"
+              className="w-full sm:w-80 h-10 px-3 rounded-lg border border-border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            />
+            <section className="bg-surface border border-border rounded-xl card-shadow overflow-hidden">
+              {specialPermissions.length === 0 ? (
+                <div className="px-6 py-14 text-center flex flex-col items-center gap-3">
+                  <p className="text-[15px] font-semibold text-on-surface">Belum ada izin menilai khusus</p>
+                  <p className="text-[13px] text-on-surface-muted max-w-md">Tambahkan izin khusus agar HR atau posisi tertentu dapat menilai karyawan di luar jalur atasan langsung.</p>
+                  <Can permission="org.manage">
+                    <button type="button" onClick={openCreateDrawer} className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-medium transition-colors">
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>Izin Baru</span>
+                    </button>
+                  </Can>
                 </div>
+              ) : (
+                <>
+                  {/* Mobile Card List */}
+                  <div className="md:hidden divide-y divide-border">
+                    {specialPermissions.map((perm) => {
+                      const emp = perm.recipientType === "karyawan" ? employees.find((e) => e.id === perm.recipientEmployeeId) : undefined;
+                      const node = perm.recipientType === "posisi" ? orgNodes.find((n) => n.id === perm.recipientOrgNodeId) : undefined;
+                      const nodeArea = node ? areas.find((a) => a.id === node.areaId) : undefined;
 
-                <div className="hidden md:block w-full overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="bg-surface-subtle border-b border-border">
-                      <tr>
-                        <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
-                          Penerima
-                        </th>
-                        <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
-                          Cakupan
-                        </th>
-                        <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
-                          Berlaku
-                        </th>
-                        <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
-                          Catatan
-                        </th>
-                        <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
-                          Status
-                        </th>
-                        <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted text-right">
-                          Aksi
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {specialPermissions.map((perm) => {
-                        const emp = perm.recipientType === "karyawan" ? employees.find((e) => e.id === perm.recipientEmployeeId) : undefined;
-                        const node = perm.recipientType === "posisi" ? orgNodes.find((n) => n.id === perm.recipientOrgNodeId) : undefined;
-                        const nodeArea = node ? areas.find((a) => a.id === node.areaId) : undefined;
+                      const companyName = companies.find((c) => c.id === perm.companyId)?.name || "Semua perusahaan";
+                      const areaLabel = perm.areaId ? areas.find((a) => a.id === perm.areaId)?.name || "Area" : "Semua area";
+                      const deptLabel = perm.departmentId ? departments.find((d) => d.id === perm.departmentId)?.name || "Departemen" : "Semua departemen";
+                      const posLabel = perm.positionId ? positions.find((p) => p.id === perm.positionId)?.name || "Jabatan" : "Semua jabatan";
 
-                        const companyName = companies.find((c) => c.id === perm.companyId)?.name || "Semua perusahaan";
-                        const areaLabel = perm.areaId ? areas.find((a) => a.id === perm.areaId)?.name || "Area" : "Semua area";
-                        const deptLabel = perm.departmentId ? departments.find((d) => d.id === perm.departmentId)?.name || "Departemen" : "Semua departemen";
-                        const posLabel = perm.positionId ? positions.find((p) => p.id === perm.positionId)?.name || "Jabatan" : "Semua jabatan";
-
-                        return (
-                          <tr key={perm.id} className="hover:bg-surface-subtle/50 transition-colors">
-                            <td className="px-5 py-4 whitespace-nowrap">
-                              {perm.recipientType === "karyawan" ? (
-                                <div className="flex items-center gap-2.5">
-                                  <AvatarCircle initials={emp?.initials || "KR"} tone={emp?.avatarTone || "info"} size="md" />
-                                  <span className="text-[14px] font-semibold text-on-surface">{emp?.name || "Karyawan"}</span>
-                                </div>
-                              ) : (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">
-                                  <Network className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                  <span>
-                                    {node?.title || "Posisi"} • {nodeArea?.name || "Semua area"}
-                                  </span>
-                                </span>
-                              )}
-                            </td>
-
-                            <td className="px-5 py-4">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{companyName}</span>
-                                <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{areaLabel}</span>
-                                <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{deptLabel}</span>
-                                <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{posLabel}</span>
+                      return (
+                        <article key={perm.id} className="p-4 flex flex-col gap-3">
+                          <div className="flex items-start justify-between gap-2">
+                            {perm.recipientType === "karyawan" ? (
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <AvatarCircle initials={emp?.initials || "KR"} tone={emp?.avatarTone || "info"} size="md" />
+                                <span className="text-[14px] font-semibold text-on-surface truncate">{emp?.name || "Karyawan"}</span>
                               </div>
-                            </td>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">
+                                <Network className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {node?.title || "Posisi"} • {nodeArea?.name || "Semua area"}
+                                </span>
+                              </span>
+                            )}
+                            {perm.active ? (
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-success-soft text-on-success-soft text-[11px] font-medium shrink-0">Aktif</span>
+                            ) : (
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-medium shrink-0">Nonaktif</span>
+                            )}
+                          </div>
 
-                            <td className="px-5 py-4 text-[12px] text-on-surface-subtle tabular-nums whitespace-nowrap">{formatValidRange(perm.validFrom, perm.validUntil)}</td>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{companyName}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{areaLabel}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{deptLabel}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{posLabel}</span>
+                          </div>
 
-                            <td className="px-5 py-4 text-[12px] text-on-surface-subtle max-w-xs">{perm.note || "—"}</td>
+                          <div className="text-[12px] text-on-surface-subtle flex flex-col gap-1">
+                            <p className="tabular-nums">
+                              <span className="text-on-surface-muted">Berlaku: </span>
+                              {formatValidRange(perm.validFrom, perm.validUntil)}
+                            </p>
+                            {perm.note && <p>{perm.note}</p>}
+                          </div>
 
-                            <td className="px-5 py-4 whitespace-nowrap">
-                              {perm.active ? (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full bg-success-soft text-on-success-soft text-[12px] font-medium">Aktif</span>
-                              ) : (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">Nonaktif</span>
-                              )}
-                            </td>
+                          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                            <Can permission="org.manage">
+                              <button type="button" onClick={() => openEditDrawer(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium">
+                                Ubah
+                              </button>
+                            </Can>
+                            <Can permission="org.manage">
+                              <button type="button" onClick={() => setPendingDeletePerm(perm)} className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-danger-soft text-danger text-[12px] font-medium">
+                                Hapus
+                              </button>
+                            </Can>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
 
-                            <td className="px-5 py-4 text-right whitespace-nowrap">
-                              <Can permission="org.manage">
-                                <button type="button" onClick={() => openEditDrawer(perm)} className="text-on-surface-subtle hover:text-on-surface text-[12px] font-medium mr-3 transition-colors">
-                                  Ubah
-                                </button>
-                              </Can>
-                              <Can permission="org.manage">
-                                <button type="button" onClick={() => setPendingDeletePerm(perm)} className="text-danger hover:underline text-[12px] font-medium transition-colors">
-                                  Hapus
-                                </button>
-                              </Can>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  <div className="hidden md:block w-full overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-surface-subtle border-b border-border">
+                        <tr>
+                          <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
+                            Penerima
+                          </th>
+                          <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
+                            Cakupan
+                          </th>
+                          <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
+                            Berlaku
+                          </th>
+                          <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
+                            Catatan
+                          </th>
+                          <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted">
+                            Status
+                          </th>
+                          <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted text-right">
+                            Aksi
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {specialPermissions.map((perm) => {
+                          const emp = perm.recipientType === "karyawan" ? employees.find((e) => e.id === perm.recipientEmployeeId) : undefined;
+                          const node = perm.recipientType === "posisi" ? orgNodes.find((n) => n.id === perm.recipientOrgNodeId) : undefined;
+                          const nodeArea = node ? areas.find((a) => a.id === node.areaId) : undefined;
+
+                          const companyName = companies.find((c) => c.id === perm.companyId)?.name || "Semua perusahaan";
+                          const areaLabel = perm.areaId ? areas.find((a) => a.id === perm.areaId)?.name || "Area" : "Semua area";
+                          const deptLabel = perm.departmentId ? departments.find((d) => d.id === perm.departmentId)?.name || "Departemen" : "Semua departemen";
+                          const posLabel = perm.positionId ? positions.find((p) => p.id === perm.positionId)?.name || "Jabatan" : "Semua jabatan";
+
+                          return (
+                            <tr key={perm.id} className="hover:bg-surface-subtle/50 transition-colors">
+                              <td className="px-5 py-4 whitespace-nowrap">
+                                {perm.recipientType === "karyawan" ? (
+                                  <div className="flex items-center gap-2.5">
+                                    <AvatarCircle initials={emp?.initials || "KR"} tone={emp?.avatarTone || "info"} size="md" />
+                                    <span className="text-[14px] font-semibold text-on-surface">{emp?.name || "Karyawan"}</span>
+                                  </div>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft text-[12px] font-medium">
+                                    <Network className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                    <span>
+                                      {node?.title || "Posisi"} • {nodeArea?.name || "Semua area"}
+                                    </span>
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="px-5 py-4">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{companyName}</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{areaLabel}</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{deptLabel}</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[11px] font-semibold">{posLabel}</span>
+                                </div>
+                              </td>
+
+                              <td className="px-5 py-4 text-[12px] text-on-surface-subtle tabular-nums whitespace-nowrap">{formatValidRange(perm.validFrom, perm.validUntil)}</td>
+
+                              <td className="px-5 py-4 text-[12px] text-on-surface-subtle max-w-xs">{perm.note || "—"}</td>
+
+                              <td className="px-5 py-4 whitespace-nowrap">
+                                {perm.active ? (
+                                  <span className="inline-flex px-2.5 py-0.5 rounded-full bg-success-soft text-on-success-soft text-[12px] font-medium">Aktif</span>
+                                ) : (
+                                  <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">Nonaktif</span>
+                                )}
+                              </td>
+
+                              <td className="px-5 py-4 text-right whitespace-nowrap">
+                                <Can permission="org.manage">
+                                  <button type="button" onClick={() => openEditDrawer(perm)} className="text-on-surface-subtle hover:text-on-surface text-[12px] font-medium mr-3 transition-colors">
+                                    Ubah
+                                  </button>
+                                </Can>
+                                <Can permission="org.manage">
+                                  <button type="button" onClick={() => setPendingDeletePerm(perm)} className="text-danger hover:underline text-[12px] font-medium transition-colors">
+                                    Hapus
+                                  </button>
+                                </Can>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+              <footer className="px-4 sm:px-5 py-3.5 border-t border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[12px] text-on-surface-muted tabular-nums">
+                  {total === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}-{Math.min(safePage * PAGE_SIZE, total)} dari {total}
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className={PAGE_BUTTON}>
+                    Sebelumnya
+                  </button>
+                  {pageWindow(safePage, totalPages).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-current={n === safePage ? "page" : undefined}
+                      onClick={() => setPage(n)}
+                      className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tabular-nums ${n === safePage ? "bg-primary text-on-primary" : "border border-border bg-surface text-on-surface"}`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                  <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className={PAGE_BUTTON}>
+                    Berikutnya
+                  </button>
                 </div>
-              </>
-            )}
-          </section>
+              </footer>
+            </section>
+          </>
         )}
 
         {/* Tab Panel 2: Batas Level Atasan */}

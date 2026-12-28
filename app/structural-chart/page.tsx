@@ -320,8 +320,8 @@ function NewOrgNodeDrawer({ defaultCompanyId, onClose }: { defaultCompanyId: str
 }
 
 function EditOrgNodeDrawer({ node, onClose }: { node: OrgNode; onClose: () => void }) {
-  const { companies, areas, departments, positions, orgNodes } = useOrgData();
-  const { updateOrgNode } = useOrgActions();
+  const { companies, areas, departments, positions, orgNodes, placements } = useOrgData();
+  const { updateOrgNode, deleteOrgNode } = useOrgActions();
   const { showToast } = usePerforma();
 
   const [slotNumber, setSlotNumber] = useState<number>(node.slotNumber);
@@ -330,6 +330,22 @@ function EditOrgNodeDrawer({ node, onClose }: { node: OrgNode; onClose: () => vo
   const [active, setActive] = useState<boolean>(node.active);
 
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // alasan yang bisa diketahui di sini; riwayat penempatan dan izin menilai dicek server
+  const occupantCount = placements.filter((p) => p.orgNodeId === node.id && !p.endDate).length;
+  const childCount = orgNodes.filter((n) => n.parentNodeId === node.id).length;
+  const deleteBlocker = occupantCount > 0 ? `Masih ada ${occupantCount} karyawan di node ini.` : childCount > 0 ? `Node ini masih memiliki ${childCount} bawahan.` : null;
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    const res = await deleteOrgNode(node.id);
+    if (res.ok) return onClose();
+    showToast(res.error || "Gagal menghapus node.", "error");
+    setDeleting(false);
+    setConfirmDelete(false);
+  };
 
   const companyName = companies.find((c) => c.id === node.companyId)?.name ?? "";
   const areaName = areas.find((a) => a.id === node.areaId)?.name ?? "";
@@ -480,6 +496,31 @@ function EditOrgNodeDrawer({ node, onClose }: { node: OrgNode; onClose: () => vo
           </button>
         </div>
       </form>
+
+      <div className="mt-6 pt-4 border-t border-border flex flex-col gap-2.5">
+        <span className="text-[14px] font-semibold text-on-surface">Hapus node</span>
+        <p className="text-[12px] text-on-surface-muted">{deleteBlocker ?? "Node dihapus permanen. Node yang pernah ditempati karyawan tidak bisa dihapus, cukup dinonaktifkan."}</p>
+        {confirmDelete ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px] font-medium text-danger">Yakin hapus node ini?</span>
+            <button type="button" disabled={deleting} onClick={handleDelete} className="px-3 py-1.5 rounded bg-danger hover:bg-danger/90 text-on-danger text-[13px] font-medium disabled:opacity-60">
+              {deleting ? "Menghapus..." : "Ya, hapus"}
+            </button>
+            <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="px-3 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[13px] font-medium">
+              Batal
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={!!deleteBlocker}
+            onClick={() => setConfirmDelete(true)}
+            className="self-start px-3 py-1.5 rounded border border-danger/40 text-danger hover:bg-danger-soft/50 text-[13px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Hapus node
+          </button>
+        )}
+      </div>
     </RightDrawer>
   );
 }

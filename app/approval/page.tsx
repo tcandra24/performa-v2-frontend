@@ -131,14 +131,14 @@ export default function PersetujuanPage() {
               </section>
             ) : (
               /* Empty State matching Performa___Persetujuan__Kosong_.html */
-              <section aria-label="Antrean persetujuan kosong" className="bg-surface border border-border rounded-xl p-6 sm:p-12 card-shadow flex flex-col items-center justify-center text-center gap-5 min-h-80 sm:min-h-105">
+              <section aria-label="Antrean persetujuan kosong" className="bg-surface border border-border rounded-xl p-6 sm:p-12 card-shadow flex flex-col items-center justify-center text-center gap-5 min-h-[320px] sm:min-h-[420px]">
                 <svg width="160" height="120" viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                  <rect x="24" y="18" width="112" height="84" rx="12" fill="#EEF2FF" stroke="#CBD5E1" strokeWidth="1.5" />
-                  <rect x="38" y="34" width="60" height="8" rx="4" fill="#CBD5E1" />
-                  <rect x="38" y="50" width="84" height="8" rx="4" fill="#E2E8F0" />
-                  <rect x="38" y="66" width="48" height="8" rx="4" fill="#E2E8F0" />
-                  <circle cx="122" cy="84" r="22" fill="#FFFFFF" stroke="#14B8A6" strokeWidth="2" />
-                  <path d="M113 84L119 90L131 78" stroke="#4F46E5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <rect x="24" y="18" width="112" height="84" rx="12" fill="var(--color-primary-soft)" stroke="var(--color-border-strong)" strokeWidth="1.5" />
+                  <rect x="38" y="34" width="60" height="8" rx="4" fill="var(--color-border-strong)" />
+                  <rect x="38" y="50" width="84" height="8" rx="4" fill="var(--color-border)" />
+                  <rect x="38" y="66" width="48" height="8" rx="4" fill="var(--color-border)" />
+                  <circle cx="122" cy="84" r="22" fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth="2" />
+                  <path d="M113 84L119 90L131 78" stroke="var(--color-primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
                 <div className="flex flex-col gap-1.5 max-w-md">
                   <h2 className="text-[16px] font-semibold text-on-surface">Tidak ada penilaian yang menunggu Anda</h2>

@@ -3,12 +3,11 @@
 import { MasterDataCrud } from "@/components/MasterDataCrud";
 import { usePerforma } from "@/context/PerformaContext";
 import { departmentHooks } from "@/hooks/use-master";
-import { errorMessage } from "@/lib/errors";
+import { mapDepartment } from "@/lib/api/master";
 import type { Department } from "@/lib/types";
 
 export default function MasterDepartemenPage() {
   const { showToast } = usePerforma();
-  const list = departmentHooks.useList();
   const create = departmentHooks.useCreate();
   const update = departmentHooks.useUpdate();
   const remove = departmentHooks.useDelete();
@@ -25,9 +24,8 @@ export default function MasterDepartemenPage() {
       activeHelperText="Departemen dapat dipilih pada struktur dan karyawan"
       createDescription="Tambahkan departemen baru ke dalam organisasi."
       editDescription="Perbarui nama atau status departemen."
-      items={list.data ?? []}
-      loading={list.isPending}
-      errorMessage={list.isError ? errorMessage(list.error) : null}
+      resource="departments"
+      mapItem={mapDepartment}
       onCreate={async ({ name, active }) => {
         await create.mutateAsync({ name, active });
         showToast(`Departemen "${name}" berhasil ditambahkan.`);

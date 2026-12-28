@@ -1,12 +1,17 @@
 "use client";
 
 import { Can } from "@/components/Can";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AlertTriangle, Plus, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { usePerforma } from "@/context/PerformaContext";
 import { errorMessage } from "@/lib/errors";
+import { useDebounced } from "@/hooks/use-debounced";
+import { usePaginated } from "@/hooks/use-paginated";
+import type { ApiMaster } from "@/lib/api/master";
+import { pageWindow } from "@/lib/pagination";
+import { qk } from "@/lib/query-keys";
 
 export interface MasterEntityBase {
   id: string;
@@ -109,11 +114,11 @@ interface MasterDataCrudProps<T extends MasterEntityBase> {
   activeHelperText: string;
   createDescription: string;
   editDescription: string;
-  items: T[];
+  /** nama resource di API, mis. "units" (GET /master/units) */
+  resource: string;
+  mapItem: (row: ApiMaster) => T;
   /** Opsional: cek 'dipakai' di sisi klien. Dengan API, backend yang menolak (409). */
   isItemInUse?: (item: T) => boolean;
-  loading?: boolean;
-  errorMessage?: string | null;
   onCreate: (payload: { name: string; active: boolean; extra: Record<string, string> }) => void | Promise<void>;
   onUpdate: (item: T, payload: { name: string; active: boolean; extra: Record<string, string> }) => void | Promise<void>;
   onDelete: (item: T) => void | Promise<void>;
@@ -134,10 +139,9 @@ export function MasterDataCrud<T extends MasterEntityBase>({
   activeHelperText,
   createDescription,
   editDescription,
-  items,
+  resource,
+  mapItem,
   isItemInUse,
-  loading = false,
-  errorMessage: loadError = null,
   onCreate,
   onUpdate,
   onDelete,
@@ -153,26 +157,27 @@ export function MasterDataCrud<T extends MasterEntityBase>({
   const [pendingDeleteItem, setPendingDeleteItem] = useState<T | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return items.filter((item) => {
-      const isActive = item.active !== false;
-      if (statusFilter === "active" && !isActive) return false;
-      if (statusFilter === "inactive" && isActive) return false;
-      if (q && !item.name.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [items, searchQuery, statusFilter]);
+  // pencarian, filter, dan paginasi dikerjakan server
+  const debouncedSearch = useDebounced(searchQuery.trim());
+  const params = {
+    page: currentPage,
+    per_page: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+    is_active: statusFilter === "all" ? undefined : statusFilter === "active" ? 1 : 0,
+  };
+  const listQ = usePaginated<ApiMaster, T>(qk.master(`${resource}-page`, params), `/master/${resource}`, params, mapItem);
 
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const paginatedItems = listQ.data?.rows ?? [];
+  const total = listQ.data?.total ?? 0;
+  const totalPages = listQ.data?.lastPage ?? 1;
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedItems = useMemo(() => {
-    const startIdx = (safePage - 1) * PAGE_SIZE;
-    return filteredItems.slice(startIdx, startIdx + PAGE_SIZE);
-  }, [filteredItems, safePage]);
+  const loading = listQ.isPending;
+  const loadError = listQ.isError ? errorMessage(listQ.error) : null;
+  // mis. baris terakhir di halaman terakhir dihapus
+  if (listQ.data && !listQ.isPlaceholderData && currentPage > totalPages) setCurrentPage(totalPages);
 
-  const startCount = filteredItems.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
-  const endCount = Math.min(safePage * PAGE_SIZE, filteredItems.length);
+  const startCount = total === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endCount = Math.min(safePage * PAGE_SIZE, total);
 
   useEffect(() => {
     if (!pendingDeleteItem) return;
@@ -274,7 +279,7 @@ export function MasterDataCrud<T extends MasterEntityBase>({
             </select>
           </div>
           <span className="text-[12px] font-medium text-on-surface-muted tabular-nums">
-            {filteredItems.length} {entityLower}
+            {total} {entityLower}
           </span>
         </section>
 
@@ -406,12 +411,12 @@ export function MasterDataCrud<T extends MasterEntityBase>({
 
           {/* Pagination */}
           <footer className="px-4 sm:px-5 py-3.5 border-t border-border bg-surface-subtle flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-            <span className="text-[12px] text-on-surface-muted tabular-nums">{filteredItems.length === 0 ? `Menampilkan 0 dari 0 ${entityLower}` : `Menampilkan ${startCount}–${endCount} dari ${filteredItems.length} ${entityLower}`}</span>
+            <span className="text-[12px] text-on-surface-muted tabular-nums">{total === 0 ? `Menampilkan 0 dari 0 ${entityLower}` : `Menampilkan ${startCount}–${endCount} dari ${total} ${entityLower}`}</span>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               <button
                 type="button"
                 disabled={safePage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onClick={() => setCurrentPage(safePage - 1)}
                 aria-label="Halaman sebelumnya"
                 className={`px-2.5 py-1.5 rounded border text-[12px] font-medium transition-colors ${
                   safePage <= 1 ? "border-border bg-surface-muted text-on-surface-muted cursor-not-allowed" : "border-border bg-surface hover:bg-surface-subtle text-on-surface"
@@ -419,7 +424,7 @@ export function MasterDataCrud<T extends MasterEntityBase>({
               >
                 Sebelumnya
               </button>
-              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => {
+              {pageWindow(safePage, totalPages).map((pageNum) => {
                 const isCurrent = pageNum === safePage;
                 return (
                   <button
@@ -436,7 +441,7 @@ export function MasterDataCrud<T extends MasterEntityBase>({
               <button
                 type="button"
                 disabled={safePage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setCurrentPage(safePage + 1)}
                 aria-label="Halaman berikutnya"
                 className={`px-2.5 py-1.5 rounded border text-[12px] font-medium transition-colors ${
                   safePage >= totalPages ? "border-border bg-surface-muted text-on-surface-muted cursor-not-allowed" : "border-border bg-surface hover:bg-surface-subtle text-on-surface"

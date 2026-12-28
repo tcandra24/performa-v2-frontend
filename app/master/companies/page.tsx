@@ -3,12 +3,11 @@
 import { MasterDataCrud } from "@/components/MasterDataCrud";
 import { usePerforma } from "@/context/PerformaContext";
 import { companyHooks } from "@/hooks/use-master";
-import { errorMessage } from "@/lib/errors";
+import { mapCompany } from "@/lib/api/master";
 import type { Company } from "@/lib/types";
 
 export default function MasterPerusahaanPage() {
   const { showToast } = usePerforma();
-  const list = companyHooks.useList();
   const create = companyHooks.useCreate();
   const update = companyHooks.useUpdate();
   const remove = companyHooks.useDelete();
@@ -25,9 +24,8 @@ export default function MasterPerusahaanPage() {
       activeHelperText="Perusahaan dapat dipilih pada struktur dan karyawan"
       createDescription="Tambahkan perusahaan baru ke dalam grup organisasi."
       editDescription="Perbarui nama atau status perusahaan."
-      items={list.data ?? []}
-      loading={list.isPending}
-      errorMessage={list.isError ? errorMessage(list.error) : null}
+      resource="companies"
+      mapItem={mapCompany}
       onCreate={async ({ name, active }) => {
         await create.mutateAsync({ name, active });
         showToast(`Perusahaan "${name}" berhasil ditambahkan.`);

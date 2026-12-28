@@ -3,12 +3,11 @@
 import { MasterDataCrud } from "@/components/MasterDataCrud";
 import { usePerforma } from "@/context/PerformaContext";
 import { areaHooks } from "@/hooks/use-master";
-import { errorMessage } from "@/lib/errors";
+import { mapArea } from "@/lib/api/master";
 import type { Area } from "@/lib/types";
 
 export default function MasterAreaPage() {
   const { showToast } = usePerforma();
-  const list = areaHooks.useList();
   const create = areaHooks.useCreate();
   const update = areaHooks.useUpdate();
   const remove = areaHooks.useDelete();
@@ -25,9 +24,8 @@ export default function MasterAreaPage() {
       activeHelperText="Area dapat dipilih pada struktur dan karyawan"
       createDescription="Tambahkan area atau cabang perusahaan baru."
       editDescription="Perbarui nama atau status area."
-      items={list.data ?? []}
-      loading={list.isPending}
-      errorMessage={list.isError ? errorMessage(list.error) : null}
+      resource="branches"
+      mapItem={mapArea}
       onCreate={async ({ name, active }) => {
         await create.mutateAsync({ name, active });
         showToast(`Area "${name}" berhasil ditambahkan.`);

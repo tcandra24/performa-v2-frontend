@@ -6,13 +6,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Check, Info, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { usePerforma } from "@/context/PerformaContext";
-import { usePermissions, useRoleActions, useRoles, useUsers } from "@/hooks/use-users";
-import type { AccessPermission, AppRole, SystemUser } from "@/lib/api/users";
+import { usePermissions, useRoleActions, useRoles } from "@/hooks/use-users";
+import type { AccessPermission, AppRole } from "@/lib/api/users";
 import { errorMessage } from "@/lib/errors";
 import { getGroupLabel, getPermissionDescription, groupPermissions, isLockedPermission, ROLE_BADGE_CLASS, splitPermissionName } from "@/lib/permissions";
 
 const NO_ROLES: AppRole[] = [];
-const NO_USERS: SystemUser[] = [];
 const NO_PERMISSIONS: AccessPermission[] = [];
 const CHECKBOX = "h-4 w-4 rounded border-border-strong text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed";
 
@@ -48,14 +47,12 @@ export default function MatriksHakAksesPage() {
   const { showToast, can } = usePerforma();
   const canManage = can("role.manage");
   const rolesQ = useRoles();
-  const usersQ = useUsers();
   const permissionsQ = usePermissions();
   const { update } = useRoleActions();
 
   const roles = rolesQ.data ?? NO_ROLES;
-  const users = usersQ.data ?? NO_USERS;
   const accessPermissions = permissionsQ.data ?? NO_PERMISSIONS;
-  const loadError = rolesQ.error ?? permissionsQ.error ?? usersQ.error;
+  const loadError = rolesQ.error ?? permissionsQ.error;
 
   const [search, setSearch] = useState("");
   /** kunci "roleId|izin" -> nilai baru; hanya berisi yang berbeda dari data server */
@@ -70,7 +67,6 @@ export default function MatriksHakAksesPage() {
   const base = (role: AppRole, perm: string) => role.permissionNames.includes(perm);
   const isChecked = (role: AppRole, perm: string) => pending[`${role.id}|${perm}`] ?? base(role, perm);
   const isChanged = (role: AppRole, perm: string) => isChecked(role, perm) !== base(role, perm);
-  const userCount = (role: AppRole) => users.filter((u) => u.roles.includes(role.name)).length;
   const changedRoles = roles.filter((r) => accessPermissions.some((p) => isChanged(r, p.name)));
   const diffCount = roles.reduce((n, r) => n + accessPermissions.filter((p) => isChanged(r, p.name)).length, 0);
 
@@ -185,7 +181,7 @@ export default function MatriksHakAksesPage() {
                       <th key={role.id} scope="col" className="px-4 py-4 min-w-[144px] text-center border-l border-border align-bottom">
                         <div className="flex flex-col items-center gap-1.5">
                           <span className={`inline-flex px-3 py-0.5 rounded-full text-[13px] font-semibold whitespace-nowrap ${ROLE_BADGE_CLASS[role.tone]}`}>{role.name}</span>
-                          <span className="text-[12px] font-normal text-on-surface-muted tabular-nums whitespace-nowrap">{userCount(role)} pengguna</span>
+                          <span className="text-[12px] font-normal text-on-surface-muted tabular-nums whitespace-nowrap">{role.userCount} pengguna</span>
                           <label className="inline-flex items-center gap-1.5 cursor-pointer pt-0.5">
                             <SelectAllCheckbox checked={state.all} indeterminate={state.some} onChange={() => toggleAll(role)} label={`Pilih semua izin untuk ${role.name}`} />
                             <span className="text-[11px] font-semibold text-on-surface-subtle">Semua</span>

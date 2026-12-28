@@ -54,6 +54,7 @@ import { useNotifications } from "@/hooks/use-notifications";
 import { NavSection } from "@/lib/types";
 
 import { MobileModuleList, SidebarModulePopover, TopBarModuleLauncher, useRecentModuleIds } from "./ModuleSwitcher";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface AppShellProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -751,6 +752,15 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
               </div>
             )}
 
+            {/* Theme Mode Switcher */}
+            <ThemeToggle
+              onAction={() => {
+                setNotifOpen(false);
+                setLauncherOpen(false);
+                setUserMenuOpen(false);
+              }}
+            />
+
             {/* Notification Bell */}
             <div ref={notifRef} className="relative">
               <button
@@ -843,6 +853,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                         })}
                       </div>
                     )}
+                    <ThemeToggle variant="segmented" />
                   </div>
 
                   <div className="p-2 flex flex-col gap-1">

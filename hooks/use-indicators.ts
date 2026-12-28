@@ -36,7 +36,13 @@ export function useIndicatorTemplates(options: { enabled?: boolean } = {}) {
  * butir dari GET /kpi/indicators/{id}.
  */
 export function useIndicatorTemplate(id: string | undefined) {
-  const listQ = useIndicatorTemplates();
+  // hanya versi-versi dari indikator ini, bukan seluruh indikator
+  const listQ = useQuery<KpiTemplate[], ApiError>({
+    queryKey: qk.kpi("indicator-chain", { id }),
+    queryFn: async () => buildTemplates((await api<{ data: ApiIndicator[] }>("/kpi/indicators", { query: { chain_of: id, per_page: 200 } })).data),
+    enabled: !!id,
+    staleTime: 15_000,
+  });
   const detailQ = useQuery<ApiIndicator, ApiError>({
     queryKey: qk.kpi("indicator", { id }),
     queryFn: async () => (await api<{ data: ApiIndicator }>(`/kpi/indicators/${id}`)).data,

@@ -247,6 +247,13 @@ export function useOrgActions() {
       showToast("Node struktur berhasil diperbarui.");
     }, "Gagal memperbarui node.");
 
+  const deleteOrgNode = (nodeId: string) =>
+    guard(async () => {
+      await api(`/master/org-nodes/${nodeId}`, { method: "DELETE" });
+      await refresh();
+      showToast("Node struktur berhasil dihapus.");
+    }, "Gagal menghapus node.");
+
   return {
     createEmployeeWithPlacement,
     updateEmployeeProfile,
@@ -256,5 +263,6 @@ export function useOrgActions() {
     deletePlacement,
     createOrgNode,
     updateOrgNode,
+    deleteOrgNode,
   };
 }
