@@ -1,3 +1,5 @@
+import { mapEmployee, type ApiEmployee } from "@/lib/api/org";
+import type { Employee } from "@/lib/types";
 import { initialsOf } from "@/lib/api/auth";
 import { formatIsoTimestamp } from "@/lib/api/master";
 
@@ -6,6 +8,7 @@ export interface ApiSystemUser {
   name: string;
   email: string;
   employee_id: string | null;
+  employee?: ApiEmployee | null;
   roles: string[];
   direct_permissions?: string[];
   email_verified_at?: string | null;
@@ -18,6 +21,7 @@ export interface SystemUser {
   initials: string;
   email: string;
   employeeId: string | null;
+  employee?: Employee;
   roles: string[];
   directPermissions: string[];
   emailVerified: boolean;
@@ -84,6 +88,7 @@ export const mapUser = (u: ApiSystemUser): SystemUser => ({
   initials: initialsOf(u.name),
   email: u.email,
   employeeId: u.employee_id,
+  employee: u.employee ? mapEmployee(u.employee, null) : undefined,
   roles: u.roles,
   directPermissions: u.direct_permissions ?? [],
   emailVerified: !!u.email_verified_at,

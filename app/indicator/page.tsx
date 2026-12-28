@@ -1,20 +1,27 @@
 "use client";
 
 import { Can } from "@/components/Can";
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CopyPlus, Eye, Info, Lock, MoreVertical, Plus, Power, Search, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { FloatingMenu } from "@/components/FloatingMenu";
-import { NO_TEMPLATES, useIndicatorActions, useIndicatorLookups, useIndicatorTemplates } from "@/hooks/use-indicators";
+import { NO_TEMPLATES, useIndicatorActions, useIndicatorLookups } from "@/hooks/use-indicators";
 import type { KpiTemplate } from "@/lib/types";
+import { useDebounced } from "@/hooks/use-debounced";
+import { usePaginated } from "@/hooks/use-paginated";
+import { buildTemplates, type ApiIndicator } from "@/lib/api/indicators";
+import { pageWindow } from "@/lib/pagination";
+import { qk } from "@/lib/query-keys";
+
+const PAGE_SIZE = 10;
+const PAGE_BUTTON = "px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed";
+const toRow = (i: ApiIndicator): KpiTemplate => ({ ...buildTemplates([i])[0], version: i.version ?? 1 });
 
 export default function IndikatorPage() {
   const router = useRouter();
-  const templatesQ = useIndicatorTemplates();
-  const templates = templatesQ.data ?? NO_TEMPLATES;
   const { companies, areas, departments, positions } = useIndicatorLookups();
   const { createIndicator, createNewVersion, activateIndicator, deactivateIndicator, deleteIndicator } = useIndicatorActions();
 
@@ -24,6 +31,28 @@ export default function IndikatorPage() {
   const [deptFilter, setDeptFilter] = useState("semua");
   const [positionFilter, setPositionFilter] = useState("semua");
   const [statusFilter, setStatusFilter] = useState("semua");
+  const [page, setPage] = useState(1);
+  const debouncedSearch = useDebounced(search.trim());
+  const pick = (value: string) => (value === "semua" ? undefined : value);
+
+  // pencarian, filter, dan paginasi dikerjakan server; hanya versi terbaru yang ditampilkan
+  const params = {
+    latest: 1,
+    page,
+    per_page: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+    company_id: pick(companyFilter),
+    branch_id: pick(areaFilter),
+    department_id: pick(deptFilter),
+    position_id: pick(positionFilter),
+    is_active: statusFilter === "semua" ? undefined : statusFilter === "aktif" ? 1 : 0,
+  };
+  const templatesQ = usePaginated<ApiIndicator, KpiTemplate>(qk.kpi("indicators-page", params), "/kpi/indicators", params, toRow);
+  const filtered = templatesQ.data?.rows ?? NO_TEMPLATES;
+  const total = templatesQ.data?.total ?? 0;
+  const totalPages = templatesQ.data?.lastPage ?? 1;
+  const safePage = Math.min(page, totalPages);
+  if (templatesQ.data && !templatesQ.isPlaceholderData && page > totalPages) setPage(totalPages);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 
@@ -36,54 +65,6 @@ export default function IndikatorPage() {
   const [formPositionId, setFormPositionId] = useState("");
   const [formError, setFormError] = useState("");
   const [creating, setCreating] = useState(false);
-
-  // Show latest version per versionGroupId so superseded v1 stays in Riwayat versi
-  const latestTemplates = useMemo(() => {
-    const map = new Map<string, KpiTemplate>();
-    for (const tpl of templates) {
-      const key = tpl.versionGroupId || tpl.id;
-      const existing = map.get(key);
-      if (!existing || (tpl.version || 1) > (existing.version || 1)) {
-        map.set(key, tpl);
-      }
-    }
-    return Array.from(map.values());
-  }, [templates]);
-
-  const uniquePositionNames = useMemo(() => {
-    const set = new Set<string>(["Staf", "Supervisor", "Manager"]);
-    latestTemplates.forEach((t) => {
-      if (t.positionName) set.add(t.positionName);
-    });
-    return Array.from(set);
-  }, [latestTemplates]);
-
-  const filtered = useMemo(() => {
-    return latestTemplates.filter((t) => {
-      if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        const match = t.name.toLowerCase().includes(q) || t.departmentName.toLowerCase().includes(q) || t.positionName.toLowerCase().includes(q);
-        if (!match) return false;
-      }
-      if (companyFilter !== "semua" && (t.companyName || "PT Maju Bersama") !== companyFilter) {
-        return false;
-      }
-      if (areaFilter !== "semua" && (t.areaName || "Kantor Pusat") !== areaFilter) {
-        return false;
-      }
-      if (deptFilter !== "semua" && t.departmentName !== deptFilter) {
-        return false;
-      }
-      if (positionFilter !== "semua" && t.positionName !== positionFilter) {
-        return false;
-      }
-      const st = t.status || "aktif";
-      if (statusFilter !== "semua" && st !== statusFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [latestTemplates, search, companyFilter, areaFilter, deptFilter, positionFilter, statusFilter]);
 
   const handleOpenCreate = () => {
     setFormName("");
@@ -157,7 +138,10 @@ export default function IndikatorPage() {
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Cari nama indikator..."
               aria-label="Cari nama indikator"
               className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -167,12 +151,15 @@ export default function IndikatorPage() {
           <select
             aria-label="Perusahaan"
             value={companyFilter}
-            onChange={(e) => setCompanyFilter(e.target.value)}
+            onChange={(e) => {
+              setCompanyFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
           >
             <option value="semua">Semua Perusahaan</option>
             {companies.map((c) => (
-              <option key={c.id} value={c.name}>
+              <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
@@ -181,12 +168,15 @@ export default function IndikatorPage() {
           <select
             aria-label="Area"
             value={areaFilter}
-            onChange={(e) => setAreaFilter(e.target.value)}
+            onChange={(e) => {
+              setAreaFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
           >
             <option value="semua">Semua Area</option>
             {areas.map((a) => (
-              <option key={a.id} value={a.name}>
+              <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
@@ -195,12 +185,15 @@ export default function IndikatorPage() {
           <select
             aria-label="Departemen"
             value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
+            onChange={(e) => {
+              setDeptFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
           >
             <option value="semua">Semua Departemen</option>
             {departments.map((d) => (
-              <option key={d.id} value={d.name}>
+              <option key={d.id} value={d.id}>
                 {d.name}
               </option>
             ))}
@@ -209,13 +202,16 @@ export default function IndikatorPage() {
           <select
             aria-label="Jabatan"
             value={positionFilter}
-            onChange={(e) => setPositionFilter(e.target.value)}
+            onChange={(e) => {
+              setPositionFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full lg:w-auto rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
           >
             <option value="semua">Semua Jabatan</option>
-            {uniquePositionNames.map((posName) => (
-              <option key={posName} value={posName}>
-                {posName}
+            {positions.map((pos) => (
+              <option key={pos.id} value={pos.id}>
+                {pos.name}
               </option>
             ))}
           </select>
@@ -223,7 +219,10 @@ export default function IndikatorPage() {
           <select
             aria-label="Status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full lg:w-auto sm:col-span-2 lg:col-span-1 rounded-lg border border-border bg-surface text-[14px] text-on-surface py-2 pl-3 pr-8 focus:outline-none focus:border-primary"
           >
             <option value="semua">Semua Status</option>
@@ -528,6 +527,30 @@ export default function IndikatorPage() {
               </tbody>
             </table>
           </div>
+          <footer className="px-4 sm:px-5 py-3.5 border-t border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[12px] text-on-surface-muted tabular-nums">
+              {total === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}-{Math.min(safePage * PAGE_SIZE, total)} dari {total}
+            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className={PAGE_BUTTON}>
+                Sebelumnya
+              </button>
+              {pageWindow(safePage, totalPages).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-current={n === safePage ? "page" : undefined}
+                  onClick={() => setPage(n)}
+                  className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tabular-nums ${n === safePage ? "bg-primary text-on-primary" : "border border-border bg-surface text-on-surface hover:bg-surface-muted"}`}
+                >
+                  {n}
+                </button>
+              ))}
+              <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className={PAGE_BUTTON}>
+                Berikutnya
+              </button>
+            </div>
+          </footer>
         </section>
       </main>
 

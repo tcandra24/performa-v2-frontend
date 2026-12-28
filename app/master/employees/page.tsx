@@ -581,7 +581,7 @@ export default function MasterKaryawanPage() {
                           <div className="flex items-center gap-2.5">
                             <AvatarCircle initials={emp.initials} tone={emp.avatarTone} size="md" />
                             <Link href={`/master/employees/${emp.id}`} className="text-[14px] font-semibold text-on-surface hover:text-primary transition-colors">
-                              {emp.name} - {emp.employmentType}
+                              {emp.name}
                             </Link>
                             <EmploymentBadge type={emp.employmentType} size="sm" />
                           </div>

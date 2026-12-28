@@ -9,9 +9,13 @@ import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
 import { usePerforma } from "@/context/PerformaContext";
-import { useOrgData } from "@/hooks/use-org";
-import { usePermissions, useRoles, useUserActions, useUsers } from "@/hooks/use-users";
-import type { AccessPermission, AppRole, SystemUser, UserInput } from "@/lib/api/users";
+import { usePermissions, useRoles, useUserActions } from "@/hooks/use-users";
+import { mapUser, type AccessPermission, type ApiSystemUser, type AppRole, type SystemUser, type UserInput } from "@/lib/api/users";
+import { mapEmployee, type ApiEmployee } from "@/lib/api/org";
+import { useDebounced } from "@/hooks/use-debounced";
+import { usePaginated } from "@/hooks/use-paginated";
+import { pageWindow } from "@/lib/pagination";
+import { qk } from "@/lib/query-keys";
 import { ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import type { Employee } from "@/lib/types";
@@ -25,6 +29,9 @@ const NO_PERMISSIONS: AccessPermission[] = [];
 
 /** nama field validasi backend -> field di form */
 const SERVER_FIELDS = { name: "name", email: "email", password: "password", employee_id: "employeeId" } as const;
+
+type EmployeeOption = Employee & { accountId: string | null };
+const toOption = (e: ApiEmployee): EmployeeOption => ({ ...mapEmployee(e, null), accountId: e.account_id ?? null });
 
 const employeeLabel = (e: Employee) => `${e.name} — ${e.positionName} • ${e.departmentName} • ${e.areaName}`;
 
@@ -45,22 +52,33 @@ function getRoleBadgeClass(tone: AppRole["tone"]): string {
 
 export default function PenggunaPage() {
   const { currentUser, showToast } = usePerforma();
-  const { employees } = useOrgData();
-  const usersQ = useUsers();
   const rolesQ = useRoles();
   const permissionsQ = usePermissions();
   const { create, update, remove } = useUserActions();
 
-  const users = usersQ.data ?? NO_USERS;
   const roles = rolesQ.data ?? NO_ROLES;
   const accessPermissions = permissionsQ.data ?? NO_PERMISSIONS;
   const saving = create.isPending || update.isPending;
-  const loadError = usersQ.error ?? rolesQ.error ?? permissionsQ.error;
+  const loadError = rolesQ.error ?? permissionsQ.error;
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [linkFilter, setLinkFilter] = useState<"all" | "linked" | "unlinked">("all");
   const [page, setPage] = useState(1);
+  const debouncedSearch = useDebounced(search.trim());
+
+  // pencarian, filter, dan paginasi dikerjakan server
+  const params = {
+    page,
+    per_page: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+    role_id: rolesQ.data?.find((r) => r.name === roleFilter)?.id,
+    without_role: roleFilter === "__none__" ? 1 : undefined,
+    linked: linkFilter === "all" ? undefined : linkFilter === "linked" ? 1 : 0,
+  };
+  const usersQ = usePaginated<ApiSystemUser, SystemUser>(qk.setting("users-page", params), "/setting/users", params, mapUser);
+  const users = usersQ.data?.rows ?? NO_USERS;
+  const total = usersQ.data?.total ?? 0;
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -117,57 +135,42 @@ export default function PenggunaPage() {
     };
   }, []);
 
-  const employeeMap = useMemo(() => {
-    const map = new Map<string, Employee>();
-    employees.forEach((emp) => map.set(emp.id, emp));
-    return map;
-  }, [employees]);
-
   const roleMap = useMemo(() => {
     const map = new Map<string, AppRole>();
     roles.forEach((r) => map.set(r.name, r));
     return map;
   }, [roles]);
 
-  const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return users.filter((u) => {
-      if (q && !u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) {
-        return false;
-      }
-      const userRoles = u.roles || [];
-      if (roleFilter === "__none__" && userRoles.length > 0) return false;
-      if (roleFilter !== "all" && roleFilter !== "__none__" && !userRoles.includes(roleFilter)) {
-        return false;
-      }
-      const hasEmployee = Boolean(u.employeeId);
-      if (linkFilter === "linked" && !hasEmployee) return false;
-      if (linkFilter === "unlinked" && hasEmployee) return false;
-      return true;
-    });
-  }, [users, search, roleFilter, linkFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
+  const totalPages = usersQ.data?.lastPage ?? 1;
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * PAGE_SIZE;
-  const paginatedUsers = filteredUsers.slice(startIndex, startIndex + PAGE_SIZE);
+  const paginatedUsers = users;
+  // mis. pengguna terakhir di halaman terakhir dihapus
+  if (usersQ.data && !usersQ.isPlaceholderData && page > totalPages) setPage(totalPages);
+
+  // pilihan karyawan dicari ke server, hanya saat form terbuka
+  const debouncedEmpSearch = useDebounced(empSearch.trim());
+  const empParams = { per_page: 20, search: debouncedEmpSearch || undefined, with_account: 1 };
+  const empQ = usePaginated<ApiEmployee, EmployeeOption>(qk.master("employee-options", empParams), "/master/employees", empParams, toOption, { enabled: drawerMode !== null });
+  const filteredEmployeesForCombo = empQ.data?.rows ?? [];
+  const [pickedEmployee, setPickedEmployee] = useState<Employee | null>(null);
+
+  const employeeMap = new Map<string, Employee>();
+  users.forEach((u) => u.employee && employeeMap.set(u.employee.id, u.employee));
+  filteredEmployeesForCombo.forEach((e) => employeeMap.set(e.id, e));
+  if (pickedEmployee) employeeMap.set(pickedEmployee.id, pickedEmployee);
 
   const selectedEmployee = linkedEmployeeId ? employeeMap.get(linkedEmployeeId) || null : null;
-
-  const filteredEmployeesForCombo = useMemo(() => {
-    const q = empSearch.trim().toLowerCase();
-    return employees.filter((e) => {
-      if (!q) return true;
-      return e.name.toLowerCase().includes(q) || e.positionName.toLowerCase().includes(q) || e.departmentName.toLowerCase().includes(q) || e.areaName.toLowerCase().includes(q);
-    });
-  }, [employees, empSearch]);
 
   const filteredDirectPermissions = useMemo(() => {
     const q = directPermSearch.trim().toLowerCase();
     return accessPermissions.filter((p) => (q ? p.name.toLowerCase().includes(q) : true));
   }, [accessPermissions, directPermSearch]);
 
-  const isEmployeeTakenByOther = (empId: string) => users.some((u) => u.id !== editingUser?.id && u.employeeId === empId);
+  const isEmployeeTakenByOther = (empId: string) => {
+    const owner = filteredEmployeesForCombo.find((e) => e.id === empId)?.accountId;
+    return !!owner && owner !== editingUser?.id;
+  };
 
   const openCreateDrawer = () => {
     setOpenMenuId(null);
@@ -198,6 +201,7 @@ export default function PenggunaPage() {
     setShowPassword(false);
     setShowConfirmPassword(false);
     setLinkedEmployeeId(user.employeeId);
+    setPickedEmployee(user.employee ?? null);
     setEmpSearch("");
     setEmpDropdownOpen(false);
     setSelectedRoles(user.roles ? [...user.roles] : []);
@@ -224,6 +228,7 @@ export default function PenggunaPage() {
 
   const handleSelectEmployee = (emp: Employee) => {
     setLinkedEmployeeId(emp.id);
+    setPickedEmployee(emp);
     setEmpSearch("");
     setEmpDropdownOpen(false);
     if (isEmployeeTakenByOther(emp.id)) {
@@ -323,8 +328,8 @@ export default function PenggunaPage() {
     }
   };
 
-  const rangeStart = filteredUsers.length === 0 ? 0 : startIndex + 1;
-  const rangeEnd = Math.min(startIndex + PAGE_SIZE, filteredUsers.length);
+  const rangeStart = total === 0 ? 0 : startIndex + 1;
+  const rangeEnd = Math.min(startIndex + PAGE_SIZE, total);
 
   const renderRoleBadges = (userRoles: string[]) => {
     if (userRoles.length === 0) {
@@ -660,19 +665,19 @@ export default function PenggunaPage() {
           {/* Pagination Footer */}
           <footer className="px-4 sm:px-5 py-3.5 border-t border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3">
             <span className="text-[12px] text-on-surface-muted tabular-nums">
-              {rangeStart}-{rangeEnd} dari {filteredUsers.length}
+              {rangeStart}-{rangeEnd} dari {total}
             </span>
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(safePage - 1)}
                 aria-label="Halaman sebelumnya"
                 className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed transition-colors"
               >
                 Sebelumnya
               </button>
-              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pNum) => (
+              {pageWindow(safePage, totalPages).map((pNum) => (
                 <button
                   key={pNum}
                   type="button"
@@ -686,7 +691,7 @@ export default function PenggunaPage() {
               <button
                 type="button"
                 disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setPage(safePage + 1)}
                 aria-label="Halaman berikutnya"
                 className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed transition-colors"
               >
@@ -903,7 +908,7 @@ export default function PenggunaPage() {
                     {linkedEmployeeId === null && <Check className="w-4 h-4 text-primary shrink-0" />}
                   </button>
                   {filteredEmployeesForCombo.length === 0 ? (
-                    <div className="px-3.5 py-3 text-[13px] text-on-surface-muted">Karyawan tidak ditemukan.</div>
+                    <div className="px-3.5 py-3 text-[13px] text-on-surface-muted">{empQ.isFetching ? "Mencari..." : "Karyawan tidak ditemukan."}</div>
                   ) : (
                     filteredEmployeesForCombo.map((emp) => {
                       const selected = linkedEmployeeId === emp.id;

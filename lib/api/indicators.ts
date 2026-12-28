@@ -37,6 +37,8 @@ export interface ApiIndicator {
   replaces_indicator_id: string | null;
   is_lock: boolean;
   is_active: boolean;
+  /** hanya dikirim pada daftar dengan latest=1 */
+  version?: number;
   company?: ApiMaster;
   branch?: ApiMaster;
   department?: ApiMaster;

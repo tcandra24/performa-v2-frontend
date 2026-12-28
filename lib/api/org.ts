@@ -19,6 +19,8 @@ export interface ApiOrgNode {
 }
 
 export interface ApiEmployee {
+  /** hanya dikirim bila with_account=1 */
+  account_id?: string | null;
   id: string;
   name: string;
   nik: string | null;
