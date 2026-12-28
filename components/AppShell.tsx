@@ -35,6 +35,8 @@ import {
   Shield,
   ShieldCheck,
   Target,
+  User,
+  UserRound,
   UserCog,
   Users,
   UsersRound,
@@ -300,6 +302,18 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
     ];
   }
 
+  navSections.push({
+    title: "AKUN",
+    items: [
+      {
+        href: "/profile",
+        label: "Profil Saya",
+        icon: User,
+        match: (p) => p.startsWith("/profile"),
+      },
+    ],
+  });
+
   // hanya tampilkan menu yang boleh dibuka; bagian yang kosong ikut hilang
   navSections = navSections
     .map((section) => ({
@@ -521,7 +535,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
             </button>
           ) : (
             <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-surface-subtle">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <Link href="/profile" className="flex items-center gap-2.5 min-w-0 flex-1 rounded-md hover:opacity-85 transition-opacity" title="Buka Profil Saya">
                 <AvatarCircle initials={currentUser.initials} tone={currentUser.avatarTone} size="md" />
                 <div className="flex flex-col min-w-0">
                   <span className="text-[14px] font-semibold text-on-surface truncate">{currentUser.name}</span>
@@ -532,7 +546,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                     )}
                   </div>
                 </div>
-              </div>
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -585,13 +599,13 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
             {/* Bottom User Card */}
             <div className="p-3 border-t border-border shrink-0">
               <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-surface-subtle">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <Link href="/profile" onClick={closeMobileDrawer} className="flex items-center gap-2.5 min-w-0 flex-1 rounded-md hover:opacity-85 transition-opacity" title="Buka Profil Saya">
                   <AvatarCircle initials={currentUser.initials} tone={currentUser.avatarTone} size="md" />
                   <div className="flex flex-col min-w-0">
                     <span className="text-[14px] font-semibold text-on-surface truncate">{currentUser.name}</span>
                     <span className="text-[12px] text-on-surface-muted truncate">{currentUser.roleLabel}</span>
                   </div>
-                </div>
+                </Link>
                 <button type="button" onClick={handleLogout} aria-label="Keluar" title="Keluar" className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-muted hover:text-danger hover:bg-danger-soft shrink-0">
                   <LogOut className="w-4.5 h-4.5" />
                 </button>
@@ -832,6 +846,16 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
                   </div>
 
                   <div className="p-2 flex flex-col gap-1">
+                    <Link
+                      href="/profile"
+                      onClick={() => setUserMenuOpen(false)}
+                      className={`w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-[13px] transition-colors ${
+                        pathname.startsWith("/profile") ? "bg-primary-soft text-on-primary-soft font-medium" : "text-on-surface-subtle hover:bg-surface-subtle"
+                      }`}
+                    >
+                      <UserRound className="w-4 h-4" />
+                      <span>Profil Saya</span>
+                    </Link>
                     <button type="button" onClick={handleLogout} className="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-[13px] text-danger hover:bg-danger-soft transition-colors">
                       <LogOut className="w-4 h-4" />
                       <span>Keluar ke Halaman Masuk</span>

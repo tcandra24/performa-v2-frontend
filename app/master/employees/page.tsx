@@ -10,8 +10,15 @@ import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
 import { EmploymentBadge } from "@/components/EmploymentBadge";
 import { EmploymentTypeSelect } from "@/components/EmploymentTypeSelect";
-import { EMPLOYMENT_TYPES, employmentTypeOf } from "@/lib/employment";
+import { EMPLOYMENT_TYPES } from "@/lib/employment";
 import { useOrgActions, useOrgData } from "@/hooks/use-org";
+import { areaHooks, companyHooks, departmentHooks, positionHooks } from "@/hooks/use-master";
+import { useDebounced } from "@/hooks/use-debounced";
+import { usePaginated } from "@/hooks/use-paginated";
+import { mapEmployee, type ApiEmployee } from "@/lib/api/org";
+import { errorMessage } from "@/lib/errors";
+import { pageWindow } from "@/lib/pagination";
+import { qk } from "@/lib/query-keys";
 import { getTodayIsoDate } from "@/lib/kpi-calc";
 import type { Employee, EmploymentType } from "@/lib/types";
 
@@ -273,7 +280,11 @@ function NewEmployeeDrawer({ open, onClose }: { open: boolean; onClose: () => vo
 }
 
 export default function MasterKaryawanPage() {
-  const { employees, companies, areas, departments, loading, error } = useOrgData();
+  // daftar pendek untuk pilihan filter
+  const companies = companyHooks.useList().data ?? [];
+  const areas = areaHooks.useList().data ?? [];
+  const departments = departmentHooks.useList().data ?? [];
+  const positions = positionHooks.useList().data ?? [];
   const { updateEmployeeProfile, deleteEmployee } = useOrgActions();
 
   const [search, setSearch] = useState("");
@@ -288,40 +299,35 @@ export default function MasterKaryawanPage() {
   const [newDrawerOpen, setNewDrawerOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
 
-  const distinctPositionLabels = useMemo(() => {
-    const set = new Set<string>();
-    employees.forEach((e) => {
-      if (e.positionName) set.add(e.positionName);
-    });
-    return Array.from(set);
-  }, [employees]);
+  const debouncedSearch = useDebounced(search.trim());
+  const pick = (value: string) => (value === "semua" ? undefined : value);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return employees.filter((emp) => {
-      if (q && !emp.name.toLowerCase().includes(q) && !emp.nik.toLowerCase().includes(q) && !emp.positionName.toLowerCase().includes(q) && !emp.departmentName.toLowerCase().includes(q)) {
-        return false;
-      }
-      if (companyFilter !== "semua" && emp.companyId !== companyFilter) return false;
-      if (areaFilter !== "semua" && emp.areaId !== areaFilter) return false;
-      if (deptFilter !== "semua" && emp.departmentId !== deptFilter) return false;
-      if (positionFilter !== "semua" && emp.positionName !== positionFilter) return false;
-      if (statusFilter === "aktif" && !emp.active) return false;
-      if (statusFilter === "nonaktif" && emp.active) return false;
-      if (typeFilter !== "semua" && employmentTypeOf(emp.employmentType) !== typeFilter) return false;
-      return true;
-    });
-  }, [employees, search, companyFilter, areaFilter, deptFilter, positionFilter, statusFilter, typeFilter]);
+  // pencarian, filter, dan paginasi semuanya dikerjakan server
+  const params = {
+    page: currentPage,
+    per_page: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+    company_id: pick(companyFilter),
+    branch_id: pick(areaFilter),
+    department_id: pick(deptFilter),
+    position_id: pick(positionFilter),
+    is_active: statusFilter === "semua" ? undefined : statusFilter === "aktif" ? 1 : 0,
+    employment_type: pick(typeFilter),
+  };
+  const employeesQ = usePaginated<ApiEmployee, Employee>(qk.master("employees-page", params), "/master/employees", params, (e) => mapEmployee(e, null));
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginatedRows = employeesQ.data?.rows ?? [];
+  const total = employeesQ.data?.total ?? 0;
+  const totalPages = employeesQ.data?.lastPage ?? 1;
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedRows = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, safePage]);
+  const loading = employeesQ.isPending;
+  const error = employeesQ.error ? errorMessage(employeesQ.error) : null;
 
-  const rangeStart = filtered.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
-  const rangeEnd = Math.min(safePage * PAGE_SIZE, filtered.length);
+  // mis. baris terakhir di halaman terakhir dihapus: mundur ke halaman yang masih ada
+  if (employeesQ.data && !employeesQ.isPlaceholderData && currentPage > totalPages) setCurrentPage(totalPages);
+
+  const rangeStart = total === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(safePage * PAGE_SIZE, total);
 
   return (
     <AppShell breadcrumbs={[{ label: "Master Data" }, { label: "Karyawan" }]}>
@@ -366,7 +372,7 @@ export default function MasterKaryawanPage() {
                 setSearch(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Cari nama karyawan"
+              placeholder="Cari nama, NIK, jabatan, departemen"
               aria-label="Cari nama karyawan"
               className="w-full pl-9 pr-3 py-2 rounded border border-border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:border-primary"
             />
@@ -433,9 +439,9 @@ export default function MasterKaryawanPage() {
             className="rounded border border-border bg-surface px-3 py-2 text-[14px] text-on-surface focus:outline-none focus:border-primary"
           >
             <option value="semua">Semua Jabatan</option>
-            {distinctPositionLabels.map((posLabel) => (
-              <option key={posLabel} value={posLabel}>
-                {posLabel}
+            {positions.map((pos) => (
+              <option key={pos.id} value={pos.id}>
+                {pos.name}
               </option>
             ))}
           </select>
@@ -614,18 +620,18 @@ export default function MasterKaryawanPage() {
 
           {/* Pagination */}
           <footer className="px-4 sm:px-5 py-3.5 border-t border-border bg-surface-subtle flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-            <span className="text-[12px] text-on-surface-muted tabular-nums">{filtered.length === 0 ? "Menampilkan 0 karyawan" : `Menampilkan ${rangeStart}–${rangeEnd} dari ${filtered.length} karyawan`}</span>
+            <span className="text-[12px] text-on-surface-muted tabular-nums">{total === 0 ? "Menampilkan 0 karyawan" : `Menampilkan ${rangeStart}–${rangeEnd} dari ${total} karyawan`}</span>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               <button
                 type="button"
                 disabled={safePage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onClick={() => setCurrentPage(safePage - 1)}
                 aria-label="Halaman sebelumnya"
                 className="px-2.5 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed"
               >
                 Sebelumnya
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+              {pageWindow(safePage, totalPages).map((pageNum) => (
                 <button
                   key={pageNum}
                   type="button"
@@ -639,7 +645,7 @@ export default function MasterKaryawanPage() {
               <button
                 type="button"
                 disabled={safePage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setCurrentPage(safePage + 1)}
                 aria-label="Halaman berikutnya"
                 className="px-2.5 py-1.5 rounded border border-border bg-surface hover:bg-surface-subtle text-on-surface text-[12px] font-medium disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed"
               >

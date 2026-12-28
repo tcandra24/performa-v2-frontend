@@ -2,7 +2,7 @@
 
 import { Can } from "@/components/Can";
 import { useCurrentMonth } from "@/hooks/use-current-period";
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download, Eye, MoreVertical, Plus, Search, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -10,9 +10,13 @@ import { AvatarCircle, ScorePill, StatusBadge } from "@/components/StatusBadge";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { usePerforma } from "@/context/PerformaContext";
 import { areaHooks } from "@/hooks/use-master";
-import { NO_ASSESSMENTS, assessmentPdfUrl, useAssessmentActions, useAssessments } from "@/hooks/use-assessments";
-import { MONTH_NAMES, isAssessmentStatus, monthNumber } from "@/lib/api/assessments";
-import type { Area } from "@/lib/types";
+import { assessmentPdfUrl, useAssessmentActions } from "@/hooks/use-assessments";
+import { MONTH_NAMES, apiOfStatus, isAssessmentStatus, mapAssessmentItem, monthNumber, type ApiAssessmentItem } from "@/lib/api/assessments";
+import { useDebounced } from "@/hooks/use-debounced";
+import { usePaginated } from "@/hooks/use-paginated";
+import { pageWindow } from "@/lib/pagination";
+import { qk } from "@/lib/query-keys";
+import type { Area, Assessment } from "@/lib/types";
 
 const NO_AREAS: Area[] = [];
 const THIS_YEAR = new Date().getFullYear();
@@ -36,37 +40,29 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 
-  // bulan, tahun, dan status disaring di server; pencarian & area di klien
-  const assessmentsQ = useAssessments({
+  const debouncedSearch = useDebounced(search.trim());
+
+  // pencarian, filter, dan paginasi semuanya dikerjakan server
+  const params = {
+    page,
+    per_page: pageSize,
+    search: debouncedSearch || undefined,
     month: monthNumber(monthFilter) || undefined,
     year: yearFilter === "semua" ? undefined : Number(yearFilter),
-    status: isAssessmentStatus(statusFilter) ? statusFilter : undefined,
+    status: isAssessmentStatus(statusFilter) ? apiOfStatus(statusFilter) : undefined,
+    branch_id: areaFilter === "semua" ? undefined : areaFilter,
+  };
+  const assessmentsQ = usePaginated<ApiAssessmentItem, Assessment>(qk.kpi("assessments-page", params), "/kpi/assessments", params, mapAssessmentItem, {
+    enabled: !!monthFilter, // bulan berjalan baru diketahui di browser
   });
-  const assessments = assessmentsQ.data ?? NO_ASSESSMENTS;
 
-  const filtered = useMemo(() => {
-    return assessments.filter((a) => {
-      const emp = a.employee;
-      if (!emp) return false;
-
-      if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        const matches = emp.name.toLowerCase().includes(q) || emp.departmentName.toLowerCase().includes(q) || a.evaluatorName.toLowerCase().includes(q);
-        if (!matches) return false;
-      }
-
-      if (monthFilter && monthFilter !== "semua" && a.periodMonth !== monthFilter) return false;
-      if (yearFilter !== "semua" && String(a.periodYear) !== yearFilter) return false;
-      if (statusFilter !== "semua" && a.status !== statusFilter) return false;
-      if (areaFilter !== "semua" && emp.areaName !== areaFilter) return false;
-
-      return true;
-    });
-  }, [assessments, search, monthFilter, yearFilter, statusFilter, areaFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paginated = assessmentsQ.data?.rows ?? [];
+  const total = assessmentsQ.data?.total ?? 0;
+  const totalPages = assessmentsQ.data?.lastPage ?? 1;
   const safePage = Math.min(page, totalPages);
-  const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  // mis. draft terakhir di halaman terakhir dihapus: mundur ke halaman yang masih ada
+  if (assessmentsQ.data && !assessmentsQ.isPlaceholderData && page > totalPages) setPage(totalPages);
 
   const handleResetFilters = () => {
     setSearch("");
@@ -120,7 +116,7 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Cari nama karyawan"
+              placeholder="Cari karyawan, departemen, penilai"
               aria-label="Cari nama karyawan"
               className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-surface text-[14px] text-on-surface placeholder:text-on-surface-muted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
@@ -187,7 +183,7 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
           >
             <option value="semua">Semua Area</option>
             {areas.map((area) => (
-              <option key={area.id} value={area.name}>
+              <option key={area.id} value={area.id}>
                 {area.name}
               </option>
             ))}
@@ -413,7 +409,7 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
           {/* Pagination Footer */}
           <footer className="px-4 sm:px-6 py-3.5 border-t border-border bg-surface flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-3">
-              <span className="text-[12px] text-on-surface-muted tabular-nums">{filtered.length === 0 ? "0 dari 0" : `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, filtered.length)} dari ${filtered.length}`}</span>
+              <span className="text-[12px] text-on-surface-muted tabular-nums">{total === 0 ? "0 dari 0" : `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, total)} dari ${total}`}</span>
               <select
                 aria-label="Baris per halaman"
                 value={pageSize}
@@ -433,13 +429,13 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
               <button
                 type="button"
                 disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(safePage - 1)}
                 aria-label="Halaman sebelumnya"
                 className="inline-flex items-center justify-center w-8 h-8 rounded border border-border text-on-surface-muted hover:bg-surface-subtle disabled:opacity-40"
               >
                 <ChevronLeft className="w-4.5 h-4.5" />
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pNum) => (
+              {pageWindow(safePage, totalPages).map((pNum) => (
                 <button
                   key={pNum}
                   type="button"
@@ -453,7 +449,7 @@ function PenilaianListContent({ initialStatus }: { initialStatus: string }) {
               <button
                 type="button"
                 disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setPage(safePage + 1)}
                 aria-label="Halaman berikutnya"
                 className="inline-flex items-center justify-center w-8 h-8 rounded border border-border text-on-surface-muted hover:bg-surface-subtle disabled:opacity-40"
               >

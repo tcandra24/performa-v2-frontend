@@ -1,6 +1,15 @@
 import { NextRequest } from "next/server";
 import { BACKEND_DOWN, apiBase, isSameOrigin, json, setSessionCookie } from "@/lib/server/bff";
 
+/** Nama sesi yang mudah dikenali, mis. "Chrome 131 · Windows" */
+function deviceName(userAgent: string): string {
+  const browser = /(Edg|OPR|Firefox|Chrome|Version)\/(\d+)/.exec(userAgent);
+  const names: Record<string, string> = { Edg: "Edge", OPR: "Opera", Version: "Safari" };
+  const os = ["Android", "iPhone", "iPad", "Windows", "Mac OS", "Linux"].find((o) => userAgent.includes(o));
+  const label = browser ? `${names[browser[1]] ?? browser[1]} ${browser[2]}` : "";
+  return [label, os].filter(Boolean).join(" · ") || "Perangkat tidak dikenal";
+}
+
 export async function POST(req: NextRequest) {
   if (!isSameOrigin(req)) {
     return json({ success: false, message: "Origin tidak diizinkan." }, 403);
@@ -17,7 +26,7 @@ export async function POST(req: NextRequest) {
     upstream = await fetch(`${apiBase()}/auth/login`, {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ login, password, device_name: "web-bff" }),
+      body: JSON.stringify({ login, password, device_name: deviceName(req.headers.get("user-agent") ?? "") }),
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });

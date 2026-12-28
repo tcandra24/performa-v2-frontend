@@ -7,15 +7,10 @@ import { AppShell } from "@/components/AppShell";
 import { useRecentModuleIds } from "@/components/ModuleSwitcher";
 import { usePerforma } from "@/context/PerformaContext";
 
-import { useOrgData } from "@/hooks/use-org";
-
 import { NO_ASSESSMENTS, usePendingApprovals } from "@/hooks/use-assessments";
-import { departmentHooks } from "@/hooks/use-master";
-import type { SystemUser } from "@/lib/api/users";
-import { useUsers } from "@/hooks/use-users";
 import { useAppModules } from "@/hooks/use-app-modules";
-
-const NO_USERS: SystemUser[] = [];
+import { useTotal } from "@/hooks/use-paginated";
+import { qk } from "@/lib/query-keys";
 
 function BerandaContent() {
   const { currentUser, can } = usePerforma();
@@ -26,11 +21,10 @@ function BerandaContent() {
   const settingModule = modules.find((m) => m.id === "setting");
   const canViewUsers = can("user.view");
 
-  const { employees } = useOrgData();
-  const usersQ = useUsers({ enabled: canViewUsers });
-
-  const getDepartments = departmentHooks.useList();
-  const departments = getDepartments.data ?? [];
+  // hanya jumlahnya yang dibutuhkan, jadi tidak perlu memuat seluruh data
+  const employeeTotal = useTotal(qk.master("employees-total"), "/master/employees", { enabled: !!masterModule && can("master.view") });
+  const departmentTotal = useTotal(qk.master("departments-total"), "/master/departments", { enabled: !!masterModule && can("master.view") });
+  const userTotal = useTotal(qk.setting("users-total"), "/setting/users", { enabled: canViewUsers });
 
   const firstName = useMemo(() => {
     if (!currentUser?.name) return "Pengguna";
@@ -39,8 +33,6 @@ function BerandaContent() {
 
   const pendingQ = usePendingApprovals({ enabled: !!currentUser, poll: true });
   const pendingApprovals = pendingQ.data ?? NO_ASSESSMENTS;
-
-  const users = usersQ.data ?? NO_USERS;
 
   return (
     <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-6 sm:gap-8 w-full">
@@ -118,9 +110,7 @@ function BerandaContent() {
                   </div>
                 </div>
                 <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-                  <span className="text-[12px] text-on-surface-muted truncate tabular-nums">
-                    {employees.length} karyawan · {departments.length} departemen
-                  </span>
+                  <span className="text-[12px] text-on-surface-muted truncate tabular-nums">{can("master.view") ? `${employeeTotal ?? "…"} karyawan · ${departmentTotal ?? "…"} departemen` : "Bagan struktur"}</span>
                   <span className="text-[12px] font-medium text-on-sky-soft shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
                 </div>
               </Link>
@@ -145,7 +135,7 @@ function BerandaContent() {
                   </div>
                 </div>
                 <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-                  <span className="text-[12px] text-on-surface-muted truncate tabular-nums">{canViewUsers ? `${users.length} pengguna` : "Kelola akses"}</span>
+                  <span className="text-[12px] text-on-surface-muted truncate tabular-nums">{canViewUsers ? `${userTotal ?? "…"} pengguna` : "Kelola akses"}</span>
                   <span className="text-[12px] font-medium text-on-slate-soft shrink-0 group-hover:translate-x-0.5 transition-transform">Buka →</span>
                 </div>
               </Link>
