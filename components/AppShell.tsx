@@ -41,6 +41,7 @@ import {
   Users,
   UsersRound,
   X,
+  FileText,
 } from "lucide-react";
 import { usePerforma } from "@/context/PerformaContext";
 import { getActiveModule } from "@/lib/modules";
@@ -250,6 +251,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
           { href: "/setting/users", label: "Pengguna", icon: UsersRound, match: (p: string) => p === "/setting/users" },
           { href: "/setting/roles", label: "Role", icon: Shield, match: (p: string) => p.startsWith("/setting/roles") },
           { href: "/setting/permissions", label: "Izin Akses", icon: KeyRound, match: (p: string) => p === "/setting/permissions" },
+          { href: "/setting/audit-logs", label: "Log Audit", icon: FileText, match: (p: string) => p === "/setting/audit-logs" },
         ],
       },
     ];

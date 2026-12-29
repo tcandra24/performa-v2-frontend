@@ -131,7 +131,7 @@ export default function PersetujuanPage() {
               </section>
             ) : (
               /* Empty State matching Performa___Persetujuan__Kosong_.html */
-              <section aria-label="Antrean persetujuan kosong" className="bg-surface border border-border rounded-xl p-6 sm:p-12 card-shadow flex flex-col items-center justify-center text-center gap-5 min-h-[320px] sm:min-h-[420px]">
+              <section aria-label="Antrean persetujuan kosong" className="bg-surface border border-border rounded-xl p-6 sm:p-12 card-shadow flex flex-col items-center justify-center text-center gap-5 min-h-80 sm:min-h-105">
                 <svg width="160" height="120" viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                   <rect x="24" y="18" width="112" height="84" rx="12" fill="var(--color-primary-soft)" stroke="var(--color-border-strong)" strokeWidth="1.5" />
                   <rect x="38" y="34" width="60" height="8" rx="4" fill="var(--color-border-strong)" />

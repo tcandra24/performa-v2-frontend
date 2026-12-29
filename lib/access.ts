@@ -12,6 +12,7 @@ const PAGE_PERMISSIONS: [prefix: string, permission: string][] = [
   ["/setting/users", "user.view"],
   ["/setting/roles", "role.view"],
   ["/setting/permissions", "permission.view"],
+  ["/setting/audit-logs", "audit.view"],
 ];
 
 export function canAccess(can: Can, path: string): boolean {
