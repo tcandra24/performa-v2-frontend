@@ -3,12 +3,13 @@
 import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, Check, ChevronDown, Eye, EyeOff, MoreVertical, Pencil, Plus, Search, SearchX, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Eye, EyeOff, KeyRound, MoreVertical, Pencil, Plus, Search, SearchX, Trash2, X } from "lucide-react";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { ResetPasswordDialog } from "@/components/ResetPasswordDialog";
 import { usePerforma } from "@/context/PerformaContext";
 import { usePermissions, useRoles, useUserActions } from "@/hooks/use-users";
 import { mapUser, type AccessPermission, type ApiSystemUser, type AppRole, type SystemUser, type UserInput } from "@/lib/api/users";
@@ -114,6 +115,7 @@ export default function PenggunaPage() {
 
   // Delete confirmation dialog state
   const [deletingUser, setDeletingUser] = useState<SystemUser | null>(null);
+  const [resettingUser, setResettingUser] = useState<SystemUser | null>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -563,6 +565,20 @@ export default function PenggunaPage() {
                                   <Pencil className="w-4 h-4 text-on-surface-muted" />
                                   <span>Ubah</span>
                                 </button>
+                                {!isSelf && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      setResettingUser(user);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface hover:bg-surface-subtle flex items-center gap-2"
+                                  >
+                                    <KeyRound className="w-4 h-4 text-on-surface-muted" />
+                                    <span>Reset kata sandi</span>
+                                  </button>
+                                )}
                                 {isSelf ? (
                                   <div>
                                     <button
@@ -637,6 +653,18 @@ export default function PenggunaPage() {
                               <Pencil className="w-4 h-4" />
                             </button>
                           </Can>
+                          {!isSelf && (
+                            <Can permission="user.manage">
+                              <button
+                                type="button"
+                                onClick={() => setResettingUser(user)}
+                                aria-label={`Reset kata sandi ${user.name}`}
+                                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-on-surface-subtle hover:text-primary"
+                              >
+                                <KeyRound className="w-4 h-4" />
+                              </button>
+                            </Can>
+                          )}
                           <Can permission="user.manage">
                             <button
                               type="button"
@@ -1040,6 +1068,8 @@ export default function PenggunaPage() {
           </section>
         </form>
       </RightDrawer>
+
+      {resettingUser && <ResetPasswordDialog user={resettingUser} onClose={() => setResettingUser(null)} />}
 
       {/* Centered Delete Confirmation Dialog */}
       <AnimatePresence>

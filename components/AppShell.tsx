@@ -1,5 +1,6 @@
 "use client";
 
+import { ForcePasswordChange } from "@/components/ForcePasswordChange";
 import { useAppModules } from "@/hooks/use-app-modules";
 import { canAccess } from "@/lib/access";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -21,9 +22,11 @@ import {
   ClipboardList,
   Home,
   Info,
+  History,
   KeyRound,
   LayoutDashboard,
   LogOut,
+  UserRound,
   MapPin,
   Menu,
   Network,
@@ -35,13 +38,11 @@ import {
   Shield,
   ShieldCheck,
   Target,
-  User,
-  UserRound,
   UserCog,
   Users,
   UsersRound,
   X,
-  FileText,
+  User,
 } from "lucide-react";
 import { usePerforma } from "@/context/PerformaContext";
 import { getActiveModule } from "@/lib/modules";
@@ -153,6 +154,11 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
     return (searchQ.data ?? NO_ASSESSMENTS).flatMap((a) => (a.employee ? [{ assessment: a, employee: a.employee }] : [])).slice(0, 6);
   }, [debouncedSearch, searchQ.data]);
 
+  const handleLogout = () => {
+    logout();
+    router.push("/login");
+  };
+
   if (!hydrated || !currentUser) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -162,6 +168,11 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
         </div>
       </div>
     );
+  }
+
+  // kata sandi sementara: tidak ada halaman lain sebelum diganti
+  if (currentUser.mustChangePassword) {
+    return <ForcePasswordChange onLogout={handleLogout} />;
   }
 
   let navSections: NavSection[] = [];
@@ -251,7 +262,7 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
           { href: "/setting/users", label: "Pengguna", icon: UsersRound, match: (p: string) => p === "/setting/users" },
           { href: "/setting/roles", label: "Role", icon: Shield, match: (p: string) => p.startsWith("/setting/roles") },
           { href: "/setting/permissions", label: "Izin Akses", icon: KeyRound, match: (p: string) => p === "/setting/permissions" },
-          { href: "/setting/audit-logs", label: "Log Audit", icon: FileText, match: (p: string) => p === "/setting/audit-logs" },
+          { href: "/setting/audit-logs", label: "Audit Log", icon: History, match: (p: string) => p === "/setting/audit-logs" },
         ],
       },
     ];
@@ -334,11 +345,6 @@ export function AppShell({ breadcrumbs, children }: AppShellProps) {
   const ActiveModuleIcon = activeModule.icon;
   const effectiveBreadcrumbs = breadcrumbs || [{ label: "Performa", href: "/home" }, { label: activeModule.name }];
   const currentPageTitle = effectiveBreadcrumbs[effectiveBreadcrumbs.length - 1]?.label ?? activeModule.name;
-
-  const handleLogout = () => {
-    logout();
-    router.push("/login");
-  };
 
   const closeMobileDrawer = () => {
     setMobileMenuOpen(false);

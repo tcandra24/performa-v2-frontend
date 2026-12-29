@@ -10,6 +10,8 @@ export interface UserAccount {
   roleType: RoleType;
   roles: string[];
   approverLevel?: 1 | 2 | 3;
+  /** masih memakai kata sandi sementara */
+  mustChangePassword?: boolean;
   avatarTone: "primary" | "info" | "success" | "warning";
 }
 

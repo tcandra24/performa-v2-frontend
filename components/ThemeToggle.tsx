@@ -75,7 +75,7 @@ export function ThemeToggle({ variant = "icon", className = "", onAction }: Them
           transition={{ duration: 0.16, ease: "easeOut" }}
           className="flex items-center justify-center"
         >
-          {isDark ? <Sun className="w-[18px] h-[18px] text-warning" aria-hidden="true" /> : <Moon className="w-[18px] h-[18px]" aria-hidden="true" />}
+          {isDark ? <Sun className="w-4.5 h-4.5 text-warning" aria-hidden="true" /> : <Moon className="w-4.5 h-4.5" aria-hidden="true" />}
         </motion.span>
       </AnimatePresence>
     </button>

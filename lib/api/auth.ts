@@ -9,6 +9,7 @@ export interface ApiUser {
   employee?: Record<string, unknown> | null;
   roles: string[];
   permissions: string[];
+  must_change_password?: boolean;
 }
 
 export const authApi = {
@@ -42,4 +43,5 @@ export const toUserAccount = (u: ApiUser): UserAccount => ({
   roleType: u.roles.includes("admin") ? "admin" : "penilai",
   roles: u.roles.map((role) => capitalizeWords(role)),
   avatarTone: "primary",
+  mustChangePassword: !!u.must_change_password,
 });
