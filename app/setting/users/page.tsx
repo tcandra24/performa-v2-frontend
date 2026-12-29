@@ -3,11 +3,12 @@
 import { Can } from "@/components/Can";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, Check, ChevronDown, Eye, EyeOff, MoreVertical, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Eye, EyeOff, MoreVertical, Pencil, Plus, Search, SearchX, Trash2, X } from "lucide-react";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { AppShell } from "@/components/AppShell";
 import { RightDrawer } from "@/components/RightDrawer";
 import { AvatarCircle } from "@/components/StatusBadge";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { usePerforma } from "@/context/PerformaContext";
 import { usePermissions, useRoles, useUserActions } from "@/hooks/use-users";
 import { mapUser, type AccessPermission, type ApiSystemUser, type AppRole, type SystemUser, type UserInput } from "@/lib/api/users";
@@ -350,6 +351,12 @@ export default function PenggunaPage() {
     );
   };
 
+  const reset = () => {
+    setSearch("");
+    setRoleFilter("all");
+    setPage(1);
+  };
+
   return (
     <AppShell breadcrumbs={[{ label: "Pengaturan" }, { label: "Pengguna" }]}>
       <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 w-full">
@@ -425,281 +432,305 @@ export default function PenggunaPage() {
           </select>
         </section>
 
-        {/* Data Container */}
-        <section className="bg-surface border border-border rounded-xl card-shadow overflow-hidden">
-          {/* Desktop Table */}
-          <div className="hidden md:block w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-surface-subtle border-b border-border">
-                <tr>
-                  <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
-                    Pengguna
-                  </th>
-                  <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
-                    Karyawan terkait
-                  </th>
-                  <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
-                    Role
-                  </th>
-                  <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
-                    Email terverifikasi
-                  </th>
-                  <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
-                    Dibuat
-                  </th>
-                  <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted text-right whitespace-nowrap">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {paginatedUsers.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center text-[14px] text-on-surface-muted">
-                      {usersQ.isPending ? "Memuat data..." : "Tidak ada pengguna yang cocok dengan filter."}
-                    </td>
-                  </tr>
-                ) : (
-                  paginatedUsers.map((user) => {
-                    const linkedEmp = user.employeeId ? employeeMap.get(user.employeeId) : undefined;
-                    const isSelf = currentUser?.id === user.id;
-                    const isEditingRow = drawerMode === "edit" && editingUser?.id === user.id;
-                    const isDeletingRow = deletingUser?.id === user.id;
-                    const isMenuOpen = openMenuId === user.id;
+        {usersQ.error && (
+          <div role="alert" className="px-3.5 py-2.5 rounded-lg bg-danger-soft border border-danger/20 text-[13px] text-on-danger-soft">
+            Gagal memuat data: {errorMessage(usersQ.error)}
+          </div>
+        )}
 
-                    return (
-                      <tr key={user.id} className={`transition-colors ${isDeletingRow ? "bg-danger-soft/30" : isEditingRow ? "bg-primary-soft/40" : "hover:bg-surface-subtle"}`}>
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-3 min-w-50">
-                            <AvatarCircle initials={user.initials} tone="primary" size="md" />
-                            <div className="flex flex-col min-w-0">
-                              <span className="text-[14px] font-medium text-on-surface truncate">{user.name}</span>
-                              <span className="text-[12px] text-on-surface-muted truncate">{user.email}</span>
+        {usersQ.isPending || usersQ.isPlaceholderData ? (
+          <LoadingSkeleton />
+        ) : total === 0 ? (
+          !usersQ.error && (
+            <section aria-label="Daftar catatan audit kosong" className="bg-surface border border-border rounded-xl card-shadow overflow-hidden">
+              <div className="px-6 py-16 sm:py-20 flex flex-col items-center text-center gap-3">
+                <span className="w-12 h-12 rounded-full bg-surface-muted text-on-surface-muted flex items-center justify-center">
+                  <SearchX className="w-6 h-6" aria-hidden="true" />
+                </span>
+                <h2 className="text-[16px] font-semibold text-on-surface">Belum ada catatan yang cocok.</h2>
+                <p className="text-[14px] text-on-surface-muted max-w-md">Coba ubah kata kunci pencarian atau atur ulang filter tanggal dan jenis aksi.</p>
+                <button type="button" onClick={reset} className="mt-2 h-9 px-4 rounded-lg border border-border bg-surface hover:bg-surface-muted text-[14px] font-medium text-primary transition-colors cursor-pointer">
+                  Reset filter
+                </button>
+              </div>
+            </section>
+          )
+        ) : (
+          <section className="bg-surface border border-border rounded-xl card-shadow overflow-hidden">
+            {/* Desktop Table */}
+            <div className="hidden md:block w-full overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-surface-subtle border-b border-border">
+                  <tr>
+                    <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
+                      Pengguna
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
+                      Karyawan terkait
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
+                      Role
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
+                      Email terverifikasi
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted whitespace-nowrap">
+                      Dibuat
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-[12px] font-medium text-on-surface-muted text-right whitespace-nowrap">
+                      Aksi
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {paginatedUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-12 text-center text-[14px] text-on-surface-muted">
+                        {usersQ.isPending ? "Memuat data..." : "Tidak ada pengguna yang cocok dengan filter."}
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedUsers.map((user) => {
+                      const linkedEmp = user.employeeId ? employeeMap.get(user.employeeId) : undefined;
+                      const isSelf = currentUser?.id === user.id;
+                      const isEditingRow = drawerMode === "edit" && editingUser?.id === user.id;
+                      const isDeletingRow = deletingUser?.id === user.id;
+                      const isMenuOpen = openMenuId === user.id;
+
+                      return (
+                        <tr key={user.id} className={`transition-colors ${isDeletingRow ? "bg-danger-soft/30" : isEditingRow ? "bg-primary-soft/40" : "hover:bg-surface-subtle"}`}>
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3 min-w-50">
+                              <AvatarCircle initials={user.initials} tone="primary" size="md" />
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-[14px] font-medium text-on-surface truncate">{user.name}</span>
+                                <span className="text-[12px] text-on-surface-muted truncate">{user.email}</span>
+                              </div>
                             </div>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {linkedEmp ? (
+                              <div className="flex flex-col min-w-45">
+                                <span className="text-[14px] font-medium text-on-surface">{linkedEmp.name}</span>
+                                <span className="text-[12px] text-on-surface-muted">
+                                  {linkedEmp.positionName} • {linkedEmp.departmentName} • {linkedEmp.areaName}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium whitespace-nowrap">Belum terhubung</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5">{renderRoleBadges(user.roles || [])}</td>
+                          <td className="px-5 py-3.5">
+                            {user.emailVerified ? (
+                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-success-soft text-success" aria-label="Terverifikasi" title="Email terverifikasi">
+                                <Check className="w-4 h-4" />
+                              </span>
+                            ) : (
+                              <span className="text-[14px] text-on-surface-muted" aria-label="Belum terverifikasi">
+                                —
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{user.createdAt || "—"}</td>
+                          <td className="px-5 py-3.5 text-right">
+                            <Can permission="user.manage">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  setMenuAnchor(e.currentTarget);
+                                  setOpenMenuId(isMenuOpen ? null : user.id);
+                                }}
+                                aria-label={`Menu aksi ${user.name}`}
+                                aria-expanded={isMenuOpen}
+                                className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
+                                  isDeletingRow
+                                    ? "text-danger hover:bg-danger-soft/60"
+                                    : isEditingRow
+                                      ? "text-primary bg-primary-soft/60"
+                                      : isMenuOpen
+                                        ? "bg-surface-muted text-on-surface"
+                                        : "text-on-surface-muted hover:text-on-surface hover:bg-surface-muted"
+                                }`}
+                              >
+                                <MoreVertical className="w-4.5 h-4.5" />
+                              </button>
+                            </Can>
+
+                            {isMenuOpen && (
+                              <FloatingMenu anchor={menuAnchor} onClose={() => setOpenMenuId(null)}>
+                                <button type="button" role="menuitem" onClick={() => openEditDrawer(user)} className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface hover:bg-surface-subtle flex items-center gap-2">
+                                  <Pencil className="w-4 h-4 text-on-surface-muted" />
+                                  <span>Ubah</span>
+                                </button>
+                                {isSelf ? (
+                                  <div>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      disabled
+                                      aria-disabled="true"
+                                      title="Anda tidak bisa menghapus akun sendiri"
+                                      className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface-muted opacity-50 cursor-not-allowed flex items-center gap-2"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                      <span>Hapus</span>
+                                    </button>
+                                    <div role="tooltip" className="mt-0.5 mx-2 mb-1 px-2.5 py-1.5 rounded-md bg-on-surface text-surface text-[11px] leading-4">
+                                      Anda tidak bisa menghapus akun sendiri
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      setDeletingUser(user);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft/50 flex items-center gap-2"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                    <span>Hapus</span>
+                                  </button>
+                                )}
+                              </FloatingMenu>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card List */}
+            <div className="md:hidden divide-y divide-border">
+              {paginatedUsers.length === 0 ? (
+                <div className="px-4 py-10 text-center text-[14px] text-on-surface-muted">{usersQ.isPending ? "Memuat data..." : "Tidak ada pengguna yang cocok dengan filter."}</div>
+              ) : (
+                paginatedUsers.map((user) => {
+                  const linkedEmp = user.employeeId ? employeeMap.get(user.employeeId) : undefined;
+                  const isSelf = currentUser?.id === user.id;
+                  const isEditingRow = drawerMode === "edit" && editingUser?.id === user.id;
+                  const isDeletingRow = deletingUser?.id === user.id;
+
+                  return (
+                    <article key={user.id} className={`p-4 flex flex-col gap-3 transition-colors ${isDeletingRow ? "bg-danger-soft/30" : isEditingRow ? "bg-primary-soft/40" : ""}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <AvatarCircle initials={user.initials} tone="primary" size="md" />
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-[14px] font-medium text-on-surface truncate">{user.name}</span>
+                            <span className="text-[12px] text-on-surface-muted truncate">{user.email}</span>
                           </div>
-                        </td>
-                        <td className="px-5 py-3.5">
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Can permission="user.manage">
+                            <button
+                              type="button"
+                              onClick={() => openEditDrawer(user)}
+                              aria-label={`Ubah ${user.name}`}
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-on-surface-subtle hover:text-primary"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                          </Can>
+                          <Can permission="user.manage">
+                            <button
+                              type="button"
+                              disabled={isSelf}
+                              aria-disabled={isSelf}
+                              title={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
+                              aria-label={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
+                              onClick={() => setDeletingUser(user)}
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-danger hover:bg-danger-soft/50 disabled:text-on-surface-muted disabled:opacity-45 disabled:cursor-not-allowed"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </Can>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-[12px]">
+                        <div className="flex flex-col gap-1 col-span-2">
+                          <span className="text-[11px] font-medium uppercase tracking-wide text-on-surface-muted">Karyawan terkait</span>
                           {linkedEmp ? (
-                            <div className="flex flex-col min-w-45">
-                              <span className="text-[14px] font-medium text-on-surface">{linkedEmp.name}</span>
+                            <div className="flex flex-col">
+                              <span className="text-[13px] font-medium text-on-surface">{linkedEmp.name}</span>
                               <span className="text-[12px] text-on-surface-muted">
                                 {linkedEmp.positionName} • {linkedEmp.departmentName} • {linkedEmp.areaName}
                               </span>
                             </div>
                           ) : (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium whitespace-nowrap">Belum terhubung</span>
+                            <span className="inline-flex w-fit px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">Belum terhubung</span>
                           )}
-                        </td>
-                        <td className="px-5 py-3.5">{renderRoleBadges(user.roles || [])}</td>
-                        <td className="px-5 py-3.5">
-                          {user.emailVerified ? (
-                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-success-soft text-success" aria-label="Terverifikasi" title="Email terverifikasi">
-                              <Check className="w-4 h-4" />
-                            </span>
-                          ) : (
-                            <span className="text-[14px] text-on-surface-muted" aria-label="Belum terverifikasi">
-                              —
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5 text-[14px] text-on-surface-subtle tabular-nums whitespace-nowrap">{user.createdAt || "—"}</td>
-                        <td className="px-5 py-3.5 text-right">
-                          <Can permission="user.manage">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                setMenuAnchor(e.currentTarget);
-                                setOpenMenuId(isMenuOpen ? null : user.id);
-                              }}
-                              aria-label={`Menu aksi ${user.name}`}
-                              aria-expanded={isMenuOpen}
-                              className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
-                                isDeletingRow
-                                  ? "text-danger hover:bg-danger-soft/60"
-                                  : isEditingRow
-                                    ? "text-primary bg-primary-soft/60"
-                                    : isMenuOpen
-                                      ? "bg-surface-muted text-on-surface"
-                                      : "text-on-surface-muted hover:text-on-surface hover:bg-surface-muted"
-                              }`}
-                            >
-                              <MoreVertical className="w-4.5 h-4.5" />
-                            </button>
-                          </Can>
-
-                          {isMenuOpen && (
-                            <FloatingMenu anchor={menuAnchor} onClose={() => setOpenMenuId(null)}>
-                              <button type="button" role="menuitem" onClick={() => openEditDrawer(user)} className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface hover:bg-surface-subtle flex items-center gap-2">
-                                <Pencil className="w-4 h-4 text-on-surface-muted" />
-                                <span>Ubah</span>
-                              </button>
-                              {isSelf ? (
-                                <div>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    disabled
-                                    aria-disabled="true"
-                                    title="Anda tidak bisa menghapus akun sendiri"
-                                    className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-on-surface-muted opacity-50 cursor-not-allowed flex items-center gap-2"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                    <span>Hapus</span>
-                                  </button>
-                                  <div role="tooltip" className="mt-0.5 mx-2 mb-1 px-2.5 py-1.5 rounded-md bg-on-surface text-surface text-[11px] leading-4">
-                                    Anda tidak bisa menghapus akun sendiri
-                                  </div>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setOpenMenuId(null);
-                                    setDeletingUser(user);
-                                  }}
-                                  className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger-soft/50 flex items-center gap-2"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                  <span>Hapus</span>
-                                </button>
-                              )}
-                            </FloatingMenu>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile Card List */}
-          <div className="md:hidden divide-y divide-border">
-            {paginatedUsers.length === 0 ? (
-              <div className="px-4 py-10 text-center text-[14px] text-on-surface-muted">{usersQ.isPending ? "Memuat data..." : "Tidak ada pengguna yang cocok dengan filter."}</div>
-            ) : (
-              paginatedUsers.map((user) => {
-                const linkedEmp = user.employeeId ? employeeMap.get(user.employeeId) : undefined;
-                const isSelf = currentUser?.id === user.id;
-                const isEditingRow = drawerMode === "edit" && editingUser?.id === user.id;
-                const isDeletingRow = deletingUser?.id === user.id;
-
-                return (
-                  <article key={user.id} className={`p-4 flex flex-col gap-3 transition-colors ${isDeletingRow ? "bg-danger-soft/30" : isEditingRow ? "bg-primary-soft/40" : ""}`}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <AvatarCircle initials={user.initials} tone="primary" size="md" />
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-[14px] font-medium text-on-surface truncate">{user.name}</span>
-                          <span className="text-[12px] text-on-surface-muted truncate">{user.email}</span>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Can permission="user.manage">
-                          <button
-                            type="button"
-                            onClick={() => openEditDrawer(user)}
-                            aria-label={`Ubah ${user.name}`}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-on-surface-subtle hover:text-primary"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                        </Can>
-                        <Can permission="user.manage">
-                          <button
-                            type="button"
-                            disabled={isSelf}
-                            aria-disabled={isSelf}
-                            title={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
-                            aria-label={isSelf ? "Anda tidak bisa menghapus akun sendiri" : `Hapus ${user.name}`}
-                            onClick={() => setDeletingUser(user)}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-danger hover:bg-danger-soft/50 disabled:text-on-surface-muted disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </Can>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-[12px]">
-                      <div className="flex flex-col gap-1 col-span-2">
-                        <span className="text-[11px] font-medium uppercase tracking-wide text-on-surface-muted">Karyawan terkait</span>
-                        {linkedEmp ? (
-                          <div className="flex flex-col">
-                            <span className="text-[13px] font-medium text-on-surface">{linkedEmp.name}</span>
-                            <span className="text-[12px] text-on-surface-muted">
-                              {linkedEmp.positionName} • {linkedEmp.departmentName} • {linkedEmp.areaName}
-                            </span>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[11px] font-medium uppercase tracking-wide text-on-surface-muted">Role</span>
+                          {renderRoleBadges(user.roles || [])}
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[11px] font-medium uppercase tracking-wide text-on-surface-muted">Status & Dibuat</span>
+                          <div className="flex items-center gap-2">
+                            {user.emailVerified ? (
+                              <span className="inline-flex items-center gap-1 text-[12px] text-success font-medium">
+                                <Check className="w-3.5 h-3.5" />
+                                Terverifikasi
+                              </span>
+                            ) : (
+                              <span className="text-[12px] text-on-surface-muted">Belum verifikasi</span>
+                            )}
                           </div>
-                        ) : (
-                          <span className="inline-flex w-fit px-2.5 py-0.5 rounded-full bg-surface-muted text-on-surface-subtle text-[12px] font-medium">Belum terhubung</span>
-                        )}
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[11px] font-medium uppercase tracking-wide text-on-surface-muted">Role</span>
-                        {renderRoleBadges(user.roles || [])}
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[11px] font-medium uppercase tracking-wide text-on-surface-muted">Status & Dibuat</span>
-                        <div className="flex items-center gap-2">
-                          {user.emailVerified ? (
-                            <span className="inline-flex items-center gap-1 text-[12px] text-success font-medium">
-                              <Check className="w-3.5 h-3.5" />
-                              Terverifikasi
-                            </span>
-                          ) : (
-                            <span className="text-[12px] text-on-surface-muted">Belum verifikasi</span>
-                          )}
+                          <span className="text-[12px] text-on-surface-subtle tabular-nums">{user.createdAt || "—"}</span>
                         </div>
-                        <span className="text-[12px] text-on-surface-subtle tabular-nums">{user.createdAt || "—"}</span>
                       </div>
-                    </div>
-                  </article>
-                );
-              })
-            )}
-          </div>
-
-          {/* Pagination Footer */}
-          <footer className="px-4 sm:px-5 py-3.5 border-t border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3">
-            <span className="text-[12px] text-on-surface-muted tabular-nums">
-              {rangeStart}-{rangeEnd} dari {total}
-            </span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage(safePage - 1)}
-                aria-label="Halaman sebelumnya"
-                className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed transition-colors"
-              >
-                Sebelumnya
-              </button>
-              {pageWindow(safePage, totalPages).map((pNum) => (
-                <button
-                  key={pNum}
-                  type="button"
-                  aria-current={pNum === safePage ? "page" : undefined}
-                  onClick={() => setPage(pNum)}
-                  className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tabular-nums transition-colors ${pNum === safePage ? "bg-primary text-on-primary" : "border border-border bg-surface text-on-surface hover:bg-surface-muted"}`}
-                >
-                  {pNum}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage(safePage + 1)}
-                aria-label="Halaman berikutnya"
-                className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed transition-colors"
-              >
-                Berikutnya
-              </button>
+                    </article>
+                  );
+                })
+              )}
             </div>
-          </footer>
-        </section>
+
+            {/* Pagination Footer */}
+            <footer className="px-4 sm:px-5 py-3.5 border-t border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[12px] text-on-surface-muted tabular-nums">
+                {rangeStart}-{rangeEnd} dari {total}
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage(safePage - 1)}
+                  aria-label="Halaman sebelumnya"
+                  className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed transition-colors"
+                >
+                  Sebelumnya
+                </button>
+                {pageWindow(safePage, totalPages).map((pNum) => (
+                  <button
+                    key={pNum}
+                    type="button"
+                    aria-current={pNum === safePage ? "page" : undefined}
+                    onClick={() => setPage(pNum)}
+                    className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tabular-nums transition-colors ${pNum === safePage ? "bg-primary text-on-primary" : "border border-border bg-surface text-on-surface hover:bg-surface-muted"}`}
+                  >
+                    {pNum}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage(safePage + 1)}
+                  aria-label="Halaman berikutnya"
+                  className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-[12px] font-medium text-on-surface hover:bg-surface-muted disabled:bg-surface-muted disabled:text-on-surface-muted disabled:cursor-not-allowed transition-colors"
+                >
+                  Berikutnya
+                </button>
+              </div>
+            </footer>
+          </section>
+        )}
       </main>
 
       {/* Create / Edit Right Drawer */}

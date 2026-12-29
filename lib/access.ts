@@ -25,5 +25,5 @@ export const MODULE_PAGES: Record<ModuleId, string[]> = {
   home: ["/home"],
   kpi: ["/"],
   master: ["/master/employees", "/structural-chart"],
-  setting: ["/setting/users", "/setting/roles", "/setting/permissions"],
+  setting: ["/setting/users", "/setting/roles", "/setting/permissions", "/setting/audit-logs"],
 };
